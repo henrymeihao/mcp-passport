@@ -5,17 +5,21 @@ const args = process.argv.slice(2);
 const jsonFlag = args.includes('--json');
 const targetUrl = args.find(a => !a.startsWith('-'));
 
-if (!targetUrl || args.includes('-h') || args.includes('--help')) {
-  console.log(`mcp-oauth-doctor — Diagnose remote MCP OAuth 2.1 / RFC 9728 / RFC 8414 / DCR / CORS issues
+const helpFlag = args.includes('-h') || args.includes('--help');
+if (!targetUrl || helpFlag) {
+  console.log(`mcp-auth-doctor — Diagnose remote MCP OAuth 2.1 / RFC 9728 / RFC 8414 / DCR / CORS issues
 
 Usage:
-  npx mcp-oauth-doctor <remote-mcp-url> [--json]
+  npx mcp-auth-doctor <remote-mcp-url> [--json]
 
 Examples:
-  npx mcp-oauth-doctor https://mcp.notion.com/mcp
-  npx mcp-oauth-doctor https://my-hub.workers.dev/a/work-notion/mcp --json
+  npx mcp-auth-doctor https://mcp.notion.com/mcp
+  npx mcp-auth-doctor https://my-hub.workers.dev/a/work-notion/mcp --json
+
+Part of MCP Passport (multi-account aliases & OAuth/DCR bridge for remote MCPs):
+  https://github.com/henrymeihao/mcp-passport
 `);
-  process.exit(targetUrl ? 0 : 1);
+  process.exit(helpFlag ? 0 : 1);
 }
 
 const COLORS = {
@@ -35,7 +39,7 @@ if (jsonFlag) {
   process.exit(report.summary.fail > 0 ? 2 : 0);
 }
 
-console.log(`\n${COLORS.bold}${COLORS.cyan}MCP OAuth Doctor${COLORS.reset}  ${COLORS.dim}${report.target}${COLORS.reset}\n`);
+console.log(`\n${COLORS.bold}${COLORS.cyan}MCP Auth Doctor${COLORS.reset}  ${COLORS.dim}${report.target}${COLORS.reset}\n`);
 
 for (const check of report.checks) {
   const icon =

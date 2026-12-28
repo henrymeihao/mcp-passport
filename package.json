@@ -16,7 +16,8 @@
     "url": "https://github.com/henrymeihao/mcp-passport/issues"
   },
   "bin": {
-    "mcp-oauth-doctor": "./bin/mcp-oauth-doctor.mjs"
+    "mcp-auth-doctor": "./packages/mcp-auth-doctor/bin/mcp-auth-doctor.mjs",
+    "mcp-oauth-doctor": "./packages/mcp-auth-doctor/bin/mcp-auth-doctor.mjs"
   },
   "cloudflare": {
     "bindings": {
@@ -51,7 +52,7 @@
     "dev:local": "wrangler dev -c wrangler.local.jsonc",
     "deploy": "wrangler deploy",
     "deploy:local": "wrangler deploy -c wrangler.local.jsonc",
-    "doctor": "node bin/mcp-oauth-doctor.mjs",
+    "doctor": "node packages/mcp-auth-doctor/bin/mcp-auth-doctor.mjs",
     "test:e2e": "node scripts/test-e2e.mjs",
     "verify": "npm test && npm run check && npm run test:e2e"
   },

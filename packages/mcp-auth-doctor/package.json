@@ -1,0 +1,53 @@
+{
+  "name": "mcp-auth-doctor",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI to diagnose remote MCP OAuth 2.1, RFC 9728, RFC 8414, PKCE S256, DCR/CIMD, trailing-slash (AADSTS9010010), and CORS issues",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "./src/doctor.js",
+  "exports": {
+    ".": "./src/doctor.js"
+  },
+  "bin": {
+    "mcp-auth-doctor": "bin/mcp-auth-doctor.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/henrymeihao/mcp-passport.git",
+    "directory": "packages/mcp-auth-doctor"
+  },
+  "homepage": "https://github.com/henrymeihao/mcp-passport#readme",
+  "bugs": {
+    "url": "https://github.com/henrymeihao/mcp-passport/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "oauth",
+    "oauth2",
+    "rfc9728",
+    "rfc8414",
+    "dcr",
+    "cimd",
+    "pkce",
+    "claude-code",
+    "codex",
+    "cursor",
+    "entra-id",
+    "diagnostics",
+    "cli"
+  ]
+}
