@@ -496,7 +496,7 @@ try {
   assert.equal(upstream.getRefreshCount(), 1, 'Worker must silently refresh expired upstream token');
   assert.ok(afterExpire.result.content[0].text.includes('up_at_work@acme.com_v2'));
 
-  // 11. Run mcp-oauth-doctor against our own gateway alias endpoint -> 0 failures!
+  // 11. Run OAuth Doctor (mcp-passport-cli) against our own gateway alias endpoint -> 0 failures!
   const doctorReport = await runOAuthDoctor(`${origin}/a/work-mail/mcp`, {
     fetchImpl: (u, init) => mf.dispatchFetch(u, init),
   });

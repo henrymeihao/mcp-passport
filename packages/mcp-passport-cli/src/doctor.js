@@ -19,7 +19,7 @@ export function normalizeResourceIndicator(rawUrl, stripTrailingSlash = true) {
 
 /**
  * Runs a full MCP OAuth 2.1 / RFC 9728 / RFC 8414 / DCR / CIMD / CORS diagnostic suite
- * against any remote MCP URL. Shared between `npx mcp-auth-doctor` CLI and the mcp-passport /admin UI.
+ * against any remote MCP URL. Shared between `npx mcp-passport-cli` and the mcp-passport /admin UI.
  */
 export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 8000 } = {}) {
   const checks = [];
@@ -81,7 +81,7 @@ export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 80
         params: {
           protocolVersion: '2025-11-25',
           capabilities: {},
-          clientInfo: { name: 'mcp-auth-doctor', version: '0.1.0' },
+          clientInfo: { name: 'mcp-passport-cli', version: '0.1.0' },
         },
       }),
     });

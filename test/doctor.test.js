@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { runOAuthDoctor } from '../src/doctor.js';
+
+const CLI_PATH = fileURLToPath(new URL('../packages/mcp-passport-cli/bin/mcp-passport-cli.mjs', import.meta.url));
 
 test('runOAuthDoctor flags missing DCR and trailing-slash trap on Entra-like server', async () => {
   const mockFetch = async (url, init = {}) => {
@@ -90,4 +94,21 @@ test('runOAuthDoctor passes cleanly on standards-compliant MCP OAuth 2.1 endpoin
   assert.equal(report.summary.fail, 0);
   assert.equal(report.summary.warn, 0);
   assert.ok(report.summary.pass >= 8);
+});
+
+test('mcp-passport-cli supports --help, --version, and doctor subcommand error handling', () => {
+  const helpOut = execFileSync(process.execPath, [CLI_PATH, '--help'], { encoding: 'utf8' });
+  assert.match(helpOut, /mcp-passport-cli v0\.1\.0/);
+  assert.match(helpOut, /npx mcp-passport-cli doctor/);
+
+  const verOut = execFileSync(process.execPath, [CLI_PATH, '--version'], { encoding: 'utf8' }).trim();
+  assert.equal(verOut, '0.1.0');
+
+  let badCmdCode = 0;
+  try {
+    execFileSync(process.execPath, [CLI_PATH, 'unknown-cmd'], { encoding: 'utf8', stdio: 'pipe' });
+  } catch (err) {
+    badCmdCode = err.status;
+  }
+  assert.equal(badCmdCode, 1);
 });

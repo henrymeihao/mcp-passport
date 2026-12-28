@@ -2,4 +2,4 @@ export {
   extractResourceMetadataFromWwwAuth,
   normalizeResourceIndicator,
   runOAuthDoctor,
-} from '../packages/mcp-auth-doctor/src/doctor.js';
+} from '../packages/mcp-passport-cli/src/doctor.js';

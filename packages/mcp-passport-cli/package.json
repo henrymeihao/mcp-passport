@@ -1,7 +1,8 @@
 {
-  "name": "mcp-auth-doctor",
+  "name": "mcp-passport-cli",
   "version": "0.1.0",
-  "description": "Zero-dependency CLI to diagnose remote MCP OAuth 2.1, RFC 9728, RFC 8414, PKCE S256, DCR/CIMD, trailing-slash (AADSTS9010010), and CORS issues",
+  "description": "Official CLI for MCP Passport — diagnose remote MCP OAuth 2.1, RFC 9728, RFC 8414, PKCE S256, DCR/CIMD, trailing-slash (AADSTS9010010), and CORS issues",
+  "author": "henrymeihao",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -12,7 +13,8 @@
     ".": "./src/doctor.js"
   },
   "bin": {
-    "mcp-auth-doctor": "bin/mcp-auth-doctor.mjs"
+    "mcp-passport-cli": "bin/mcp-passport-cli.mjs",
+    "mcp-passport": "bin/mcp-passport-cli.mjs"
   },
   "files": [
     "bin/",
@@ -23,7 +25,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/henrymeihao/mcp-passport.git",
-    "directory": "packages/mcp-auth-doctor"
+    "directory": "packages/mcp-passport-cli"
   },
   "homepage": "https://github.com/henrymeihao/mcp-passport#readme",
   "bugs": {
@@ -34,6 +36,7 @@
     "registry": "https://registry.npmjs.org"
   },
   "keywords": [
+    "mcp-passport",
     "mcp",
     "model-context-protocol",
     "oauth",

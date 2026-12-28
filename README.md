@@ -4,7 +4,7 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/henrymeihao/mcp-passport)
 [![CI](https://github.com/henrymeihao/mcp-passport/actions/workflows/ci.yml/badge.svg)](https://github.com/henrymeihao/mcp-passport/actions/workflows/ci.yml)
-[![npm: mcp-auth-doctor](https://img.shields.io/npm/v/mcp-auth-doctor?label=mcp-auth-doctor&color=10b981)](https://www.npmjs.com/package/mcp-auth-doctor)
+[![npm: mcp-passport-cli](https://img.shields.io/npm/v/mcp-passport-cli?label=mcp-passport-cli&color=10b981)](https://www.npmjs.com/package/mcp-passport-cli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](./LICENSE)
 
 ![MCP Passport Admin Dashboard](./docs/admin-dashboard.png)
@@ -71,14 +71,14 @@ openssl rand -hex 32 | npx wrangler secret put VAULT_ENCRYPTION_KEY -c wrangler.
 
 ---
 
-## Built-in `mcp-auth-doctor` CLI
+## Official `mcp-passport-cli`
 
-Diagnose any remote MCP server's RFC 9728, RFC 8414, PKCE `S256`, DCR/CIMD, trailing-slash, and CORS compliance in one command (published on npm as [`mcp-auth-doctor`](https://www.npmjs.com/package/mcp-auth-doctor), zero dependencies):
+Diagnose any remote MCP server's RFC 9728, RFC 8414, PKCE `S256`, DCR/CIMD, trailing-slash, and CORS compliance in one command (published on npm as [`mcp-passport-cli`](https://www.npmjs.com/package/mcp-passport-cli), zero dependencies):
 
 ```bash
-npx mcp-auth-doctor https://mcp.example.com/mcp
-# JSON output for CI:
-npx mcp-auth-doctor https://mcp.example.com/mcp --json
+npx mcp-passport-cli https://mcp.example.com/mcp
+# Explicit subcommand + JSON output for CI:
+npx mcp-passport-cli doctor https://mcp.example.com/mcp --json
 ```
 
 You can also run OAuth Doctor interactively from the **OAuth Doctor** tab inside `/admin`.

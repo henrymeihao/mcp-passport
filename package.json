@@ -1,7 +1,7 @@
 {
   "name": "mcp-passport",
   "version": "0.1.0",
-  "description": "Self-hosted personal MCP identity hub on Cloudflare Workers: multi-account aliases, cross-client unified OAuth 2.1, Entra/Slack DCR bridge, silent token refresh, and mcp-oauth-doctor CLI",
+  "description": "Self-hosted personal MCP identity hub on Cloudflare Workers: multi-account aliases, cross-client unified OAuth 2.1, Entra/Slack DCR bridge, silent token refresh, and official mcp-passport-cli",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -16,8 +16,8 @@
     "url": "https://github.com/henrymeihao/mcp-passport/issues"
   },
   "bin": {
-    "mcp-auth-doctor": "./packages/mcp-auth-doctor/bin/mcp-auth-doctor.mjs",
-    "mcp-oauth-doctor": "./packages/mcp-auth-doctor/bin/mcp-auth-doctor.mjs"
+    "mcp-passport-cli": "./packages/mcp-passport-cli/bin/mcp-passport-cli.mjs",
+    "mcp-passport": "./packages/mcp-passport-cli/bin/mcp-passport-cli.mjs"
   },
   "cloudflare": {
     "bindings": {
@@ -52,7 +52,7 @@
     "dev:local": "wrangler dev -c wrangler.local.jsonc",
     "deploy": "wrangler deploy",
     "deploy:local": "wrangler deploy -c wrangler.local.jsonc",
-    "doctor": "node packages/mcp-auth-doctor/bin/mcp-auth-doctor.mjs",
+    "doctor": "node packages/mcp-passport-cli/bin/mcp-passport-cli.mjs",
     "test:e2e": "node scripts/test-e2e.mjs",
     "verify": "npm test && npm run check && npm run test:e2e"
   },
