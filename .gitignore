@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+.wrangler-build/
+.dev.vars
+.owner-secret.local
+wrangler.local.jsonc
+.DS_Store
+*.log

@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mcp-passport",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-20",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "PUBLIC_ORIGIN": "https://mcp-passport.REPLACE_YOUR_SUBDOMAIN.workers.dev",
+    "ALLOWED_REDIRECT_ORIGINS": "https://claude.ai,https://claude.com,https://chatgpt.com,https://chat.openai.com,https://cursor.sh",
+    "ALLOWED_MCP_ORIGINS": "https://claude.ai,https://claude.com,https://chatgpt.com,https://chat.openai.com",
+    "ALLOW_LOOPBACK_REDIRECTS": "true",
+    "ALLOW_PRIVATE_USE_REDIRECTS": "true",
+    "AUTH_EPOCH": "1",
+    "ACCESS_TOKEN_TTL_SECONDS": "86400",
+    "REFRESH_TOKEN_TTL_SECONDS": "7776000",
+    "REFRESH_TOKEN_IDLE_TTL_SECONDS": "2592000"
+  },
+  "triggers": {
+    "crons": ["*/30 * * * *"]
+  },
+  "kv_namespaces": [
+    { "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" },
+    { "binding": "VAULT_KV", "id": "00000000000000000000000000000001" }
+  ],
+  "ratelimits": [
+    { "name": "OAUTH_REGISTER_LIMITER", "namespace_id": "2001", "simple": { "limit": 15, "period": 60 } },
+    { "name": "OAUTH_AUTHORIZE_LIMITER", "namespace_id": "2002", "simple": { "limit": 30, "period": 60 } },
+    { "name": "OAUTH_TOKEN_LIMITER", "namespace_id": "2003", "simple": { "limit": 90, "period": 60 } },
+    { "name": "ADMIN_LIMITER", "namespace_id": "2004", "simple": { "limit": 60, "period": 60 } },
+    { "name": "MCP_LIMITER", "namespace_id": "2005", "simple": { "limit": 240, "period": 60 } }
+  ]
+}

@@ -1,0 +1,7 @@
+# Copy to .dev.vars for local wrangler dev (never commit .dev.vars)
+# Generate two DISTINCT 32+ byte random secrets: `openssl rand -hex 32`
+PUBLIC_ORIGIN=http://127.0.0.1:8787
+OWNER_LOGIN_SECRET=replace-with-random-hex-at-least-32-chars-owner-secret
+VAULT_ENCRYPTION_KEY=replace-with-distinct-random-hex-at-least-32-chars-vault-key
+ALLOW_INSECURE_LOCAL_ORIGIN=true
+ALLOW_PRIVATE_UPSTREAM_FOR_TESTS=false
