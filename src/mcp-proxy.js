@@ -4,7 +4,7 @@ const MUTATING_VERB_RE =
   /(?:^|[_\-./:])(create|add|insert|new|write|set|put|post|patch|update|edit|modify|change|rename|move|copy|send|reply|forward|publish|post|share|invite|assign|delete|remove|rm|drop|destroy|purge|clear|archive|trash|revoke|cancel|close|merge|approve|reject|trigger|run|exec|execute|deploy|pay|charge|refund|transfer)(?:$|[_\-./:])/i;
 
 const READ_VERB_RE =
-  /(?:^|[_\-./:])(get|list|read|search|find|query|fetch|show|describe|inspect|count|check|status|ping|health|whoami|me|info|preview|lookup|view)(?:$|[_\-./:])/i;
+  /(?:^|[_\-./:])(get|list|read|search|scan|recall|find|query|fetch|show|describe|inspect|count|check|status|ping|health|whoami|me|info|preview|lookup|view)(?:$|[_\-./:])/i;
 
 function globToRegex(pattern) {
   const escaped = String(pattern)

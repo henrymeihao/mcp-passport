@@ -125,9 +125,32 @@ export function sanitizeAliasForDisplay(alias, secretMeta = null, tokenMeta = nu
   };
 }
 
+async function listAliasSlugsFromPrefix(kv) {
+  if (typeof kv?.list !== 'function') return [];
+  const slugs = [];
+  let cursor;
+  for (let page = 0; page < 20; page++) {
+    const res = await kv.list({ prefix: ALIAS_PREFIX, ...(cursor ? { cursor } : {}) });
+    for (const key of res?.keys || []) {
+      const name = String(key?.name || '');
+      if (name.startsWith(ALIAS_PREFIX)) {
+        const slug = name.slice(ALIAS_PREFIX.length);
+        if (slug) slugs.push(slug);
+      }
+    }
+    if (!res || res.list_complete || !res.cursor) break;
+    cursor = res.cursor;
+  }
+  return slugs;
+}
+
 export async function listAliasSlugs(kv) {
-  const raw = await kv.get(INDEX_KEY, 'json');
-  return Array.isArray(raw) ? raw : [];
+  const [fromIndex, fromPrefix] = await Promise.all([
+    kv.get(INDEX_KEY, 'json').catch(() => null),
+    listAliasSlugsFromPrefix(kv).catch(() => []),
+  ]);
+  const indexSlugs = Array.isArray(fromIndex) ? fromIndex : [];
+  return [...new Set([...indexSlugs, ...fromPrefix])].sort();
 }
 
 async function saveAliasSlugs(kv, slugs) {

@@ -11,6 +11,7 @@ import {
 import {
   VaultError,
   defaultToolPrefix,
+  listAliases,
   normalizeSlug,
   upsertAlias,
   validateUpstreamUrl,
@@ -31,6 +32,12 @@ function createMemoryKv() {
     },
     async delete(k) {
       store.delete(k);
+    },
+    async list({ prefix = '' } = {}) {
+      const keys = [...store.keys()]
+        .filter(k => k.startsWith(prefix))
+        .map(name => ({ name }));
+      return { keys, list_complete: true };
     },
   };
 }
@@ -104,4 +111,17 @@ test('vault validates slugs, SSRF private hosts, and encrypts secrets', async ()
   assert.equal(alias.policy.readOnly, true);
   assert.deepEqual(alias.policy.denyTools, ['delete_*', 'archive_*']);
   assert.equal(secretMeta.hasClientSecret, true);
+
+  // Regression: even if KV index key is stale after concurrent writes, kv.list recovers all aliases
+  await upsertAlias(
+    kv,
+    { slug: 'personal-notion', label: 'Personal Notion', upstreamUrl: 'https://mcp.notion.com/mcp', authMode: 'none' },
+    KEY
+  );
+  await kv.put('passport:aliases:index', JSON.stringify(['work-notion']));
+  const recovered = await listAliases(kv);
+  assert.deepEqual(
+    recovered.map(a => a.slug),
+    ['personal-notion', 'work-notion']
+  );
 });
