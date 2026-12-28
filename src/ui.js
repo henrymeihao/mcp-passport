@@ -201,6 +201,7 @@ export function renderAdminLoginPage(errorMsg = '') {
         </div>
         ${errorMsg ? `<div class="notice err">${htmlEscape(errorMsg)}</div>` : ''}
         <form method="post" action="/admin/login">
+          <input type="text" name="username" value="passport-owner" autocomplete="username" readonly tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <label class="field">
             <span>Owner Login Secret</span>
             <input type="password" name="owner_secret" maxlength="256" autocomplete="current-password" required autofocus placeholder="Enter OWNER_LOGIN_SECRET">
@@ -261,6 +262,7 @@ export function renderConsentPage({
         <form method="post" action="/authorize" style="margin-top:16px">
           <input type="hidden" name="handle" value="${htmlEscape(handle)}">
           <input type="hidden" name="alias_slug" value="${htmlEscape(alias.slug)}">
+          <input type="text" name="username" value="passport-owner" autocomplete="username" readonly tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <label class="field">
             <span>Owner Login Secret</span>
             <input type="password" name="owner_secret" maxlength="256" autocomplete="current-password" required autofocus placeholder="Enter OWNER_LOGIN_SECRET">
