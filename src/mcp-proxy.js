@@ -57,17 +57,42 @@ export function evaluateToolPolicy(toolOrName, policy = {}) {
   return { allowed: true };
 }
 
+function applyDisplayPrefix(text, descPrefix) {
+  if (!descPrefix) return text;
+  const trimmedPrefix = descPrefix.trim();
+  if (!trimmedPrefix) return text;
+  if (!text) return trimmedPrefix;
+  if (text.startsWith(trimmedPrefix)) return text;
+  const sep = /\s$/.test(descPrefix) ? '' : ' ';
+  return `${descPrefix}${sep}${text}`.trim();
+}
+
 export function prefixTool(tool, alias) {
   const prefix = alias.toolPrefix || '';
   const descPrefix = alias.descriptionPrefix || '';
   const nextName = prefix && !tool.name.startsWith(prefix) ? `${prefix}${tool.name}` : tool.name;
   const baseDesc = typeof tool.description === 'string' ? tool.description : '';
-  const nextDesc =
-    descPrefix && !baseDesc.startsWith(descPrefix) ? `${descPrefix}${baseDesc}`.trim() : baseDesc;
+  const nextDesc = applyDisplayPrefix(baseDesc, descPrefix);
+  const hasTitle = typeof tool.title === 'string' && tool.title.trim() !== '';
+  const nextTitle = hasTitle ? applyDisplayPrefix(tool.title.trim(), descPrefix) : null;
+  const hasAnnTitle =
+    tool.annotations &&
+    typeof tool.annotations === 'object' &&
+    typeof tool.annotations.title === 'string' &&
+    tool.annotations.title.trim() !== '';
+  const nextAnnotations = hasAnnTitle
+    ? {
+        ...tool.annotations,
+        title: applyDisplayPrefix(tool.annotations.title.trim(), descPrefix),
+      }
+    : tool.annotations;
+
   return {
     ...tool,
     name: nextName,
+    ...(nextTitle ? { title: nextTitle } : {}),
     ...(baseDesc || descPrefix ? { description: nextDesc } : {}),
+    ...(nextAnnotations !== undefined ? { annotations: nextAnnotations } : {}),
   };
 }
 
@@ -92,11 +117,13 @@ export function prefixPrompt(prompt, alias) {
   const descPrefix = alias.descriptionPrefix || '';
   const nextName = prefix && !prompt.name.startsWith(prefix) ? `${prefix}${prompt.name}` : prompt.name;
   const baseDesc = typeof prompt.description === 'string' ? prompt.description : '';
-  const nextDesc =
-    descPrefix && !baseDesc.startsWith(descPrefix) ? `${descPrefix}${baseDesc}`.trim() : baseDesc;
+  const nextDesc = applyDisplayPrefix(baseDesc, descPrefix);
+  const hasTitle = typeof prompt.title === 'string' && prompt.title.trim() !== '';
+  const nextTitle = hasTitle ? applyDisplayPrefix(prompt.title.trim(), descPrefix) : null;
   return {
     ...prompt,
     name: nextName,
+    ...(nextTitle ? { title: nextTitle } : {}),
     ...(baseDesc || descPrefix ? { description: nextDesc } : {}),
   };
 }
@@ -361,8 +388,14 @@ export async function proxyMcpRequest(request, alias, env, { fetchImpl = fetch }
     (alias.authMode === 'oauth_preset' || alias.authMode === 'upstream_mcp_oauth')
   ) {
     try {
+      await upstreamRes.body?.cancel?.();
+    } catch {
+      // Ignore body cancellation errors before retry
+    }
+    try {
       const refreshedHeader = await resolveUpstreamAuthHeader(alias, env, {
         forceRefresh: true,
+        failedAuthValue: authHeader?.value || null,
         fetchImpl,
       });
       upstreamRes = await sendUpstream(refreshedHeader);
@@ -499,6 +532,7 @@ export async function previewAliasTools(alias, env, { fetchImpl = fetch } = {}) 
     return {
       rawName: tool.name,
       prefixedName: prefixed.name,
+      ...(prefixed.title ? { title: prefixed.title } : {}),
       description: prefixed.description || '',
       allowed: decision.allowed,
       reason: decision.reason || null,

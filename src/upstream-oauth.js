@@ -362,12 +362,21 @@ async function performUpstreamRefresh(alias, tokenRecord, env, fetchImpl = fetch
   return nextRecord;
 }
 
+function formatAuthHeaderValue(tokenRecord) {
+  return `${tokenRecord.tokenType || 'Bearer'} ${tokenRecord.accessToken}`;
+}
+
 /**
  * Returns a fresh upstream credential header for an alias.
  * Uses isolate single-flight deduplication + KV lease to prevent rotating refresh-token races
- * when Claude, Codex, and Cursor call the same alias concurrently.
+ * when Claude, Codex, and Cursor call the same alias concurrently, and skips redundant refreshes
+ * when a delayed 401 reports an older access token that has already been rotated.
  */
-export async function resolveUpstreamAuthHeader(alias, env, { forceRefresh = false, fetchImpl = fetch } = {}) {
+export async function resolveUpstreamAuthHeader(
+  alias,
+  env,
+  { forceRefresh = false, failedAuthValue = null, fetchImpl = fetch } = {}
+) {
   if (alias.authMode === 'none') {
     return null;
   }
@@ -397,7 +406,13 @@ export async function resolveUpstreamAuthHeader(alias, env, { forceRefresh = fal
   }
 
   const nowSec = Math.floor(Date.now() / 1000);
-  const needsRefresh = forceRefresh || (typeof tokenRecord.expiresAt === 'number' && tokenRecord.expiresAt - nowSec < 120);
+  const currentAuthValue = formatAuthHeaderValue(tokenRecord);
+  const isExpiringSoon =
+    typeof tokenRecord.expiresAt === 'number' && tokenRecord.expiresAt - nowSec < 120;
+  const supersededFailedToken =
+    Boolean(failedAuthValue) && currentAuthValue !== failedAuthValue;
+  const shouldForceRefresh = forceRefresh && !supersededFailedToken;
+  const needsRefresh = shouldForceRefresh || isExpiringSoon;
 
   if (needsRefresh && tokenRecord.refreshToken) {
     const key = alias.slug;
@@ -409,13 +424,21 @@ export async function resolveUpstreamAuthHeader(alias, env, { forceRefresh = fal
           // Another isolate is refreshing right now; wait briefly and re-read fresh token from KV.
           await new Promise(r => setTimeout(r, 350));
           const refreshed = await getAliasToken(env.VAULT_KV, alias.slug, env.VAULT_ENCRYPTION_KEY);
-          if (refreshed && refreshed.expiresAt > nowSec + 60) {
+          if (
+            refreshed &&
+            (!failedAuthValue || formatAuthHeaderValue(refreshed) !== failedAuthValue) &&
+            (typeof refreshed.expiresAt !== 'number' || refreshed.expiresAt > nowSec + 60)
+          ) {
             return refreshed;
           }
         }
         try {
           const latest = (await getAliasToken(env.VAULT_KV, alias.slug, env.VAULT_ENCRYPTION_KEY)) || tokenRecord;
-          if (!forceRefresh && latest.expiresAt - nowSec >= 120) {
+          const latestNotExpiring =
+            typeof latest.expiresAt !== 'number' || latest.expiresAt - nowSec >= 120;
+          const latestSupersededFailed =
+            Boolean(failedAuthValue) && formatAuthHeaderValue(latest) !== failedAuthValue;
+          if ((!forceRefresh || latestSupersededFailed) && latestNotExpiring) {
             return latest;
           }
           return await performUpstreamRefresh(alias, latest, env, fetchImpl);
@@ -438,7 +461,7 @@ export async function resolveUpstreamAuthHeader(alias, env, { forceRefresh = fal
 
   return {
     name: 'Authorization',
-    value: `${tokenRecord.tokenType || 'Bearer'} ${tokenRecord.accessToken}`,
+    value: formatAuthHeaderValue(tokenRecord),
   };
 }
 

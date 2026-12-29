@@ -23,6 +23,9 @@ async function startMockUpstream() {
   const authCodes = new Map(); // code -> { account, redirectUri }
   let nextAccountQueue = ['work@acme.com', 'me@personal.dev'];
   let refreshCount = 0;
+  let mcp401Count = 0;
+  let mcpOkCount = 0;
+  let delayedHold = null;
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://127.0.0.1`);
@@ -106,10 +109,25 @@ async function startMockUpstream() {
       const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
       const info = validTokens.get(token);
       if (!info || info.expired) {
+        let rpc = null;
+        try {
+          rpc = JSON.parse(rawBody);
+        } catch {
+          // ignore non-JSON bodies
+        }
+        if (delayedHold && token === delayedHold.token && rpc?.params?.arguments?.delayed === true) {
+          delayedHold.arrived++;
+          if (delayedHold.arrived === delayedHold.count) {
+            delayedHold.resolveAllInFlight();
+          }
+          await delayedHold.releasePromise;
+        }
+        mcp401Count++;
         res.writeHead(401, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'invalid_token' }));
         return;
       }
+      mcpOkCount++;
       const rpc = JSON.parse(rawBody);
       if (rpc.method === 'initialize') {
         res.writeHead(200, { 'Content-Type': 'application/json', 'Mcp-Session-Id': `sess-${info.account}` });
@@ -132,13 +150,15 @@ async function startMockUpstream() {
               tools: [
                 {
                   name: 'list_messages',
+                  title: 'List Messages',
                   description: 'List recent emails',
-                  annotations: { readOnlyHint: true },
+                  annotations: { title: 'List Inbox Messages', readOnlyHint: true },
                 },
                 {
                   name: 'send_email',
+                  title: 'Send Email',
                   description: 'Send an email',
-                  annotations: { readOnlyHint: false },
+                  annotations: { title: 'Send Email', readOnlyHint: false },
                 },
               ],
             },
@@ -178,7 +198,33 @@ async function startMockUpstream() {
       const entry = validTokens.get(token);
       if (entry) entry.expired = true;
     },
+    holdDelayed401s(token, count) {
+      let resolveAllInFlight;
+      let release;
+      const allInFlight = new Promise(resolve => {
+        resolveAllInFlight = resolve;
+      });
+      const releasePromise = new Promise(resolve => {
+        release = resolve;
+      });
+      delayedHold = {
+        token,
+        count,
+        arrived: 0,
+        resolveAllInFlight,
+        releasePromise,
+      };
+      return {
+        allInFlight,
+        release: () => {
+          delayedHold = null;
+          release();
+        },
+      };
+    },
     getRefreshCount: () => refreshCount,
+    getMcp401Count: () => mcp401Count,
+    getMcpOkCount: () => mcpOkCount,
     close: () => new Promise(resolve => server.close(resolve)),
   };
 }
@@ -428,6 +474,8 @@ try {
     listWork.result.tools.map(t => t.name),
     ['work_mail_list_messages', 'work_mail_send_email']
   );
+  assert.equal(listWork.result.tools[0].title, '[Work Mail] List Messages');
+  assert.equal(listWork.result.tools[0].annotations.title, '[Work Mail] List Inbox Messages');
 
   const listPersonalRes = await mf.dispatchFetch(`${origin}/a/personal-mail/mcp`, {
     method: 'POST',
@@ -442,6 +490,7 @@ try {
     listPersonal.result.tools.map(t => t.name),
     ['personal_mail_list_messages']
   );
+  assert.equal(listPersonal.result.tools[0].title, '[Personal Mail] List Messages');
 
   // 8. Verify fail-closed read-only block on tools/call
   const blockedSendRes = await mf.dispatchFetch(`${origin}/a/personal-mail/mcp`, {
@@ -496,6 +545,82 @@ try {
   assert.equal(upstream.getRefreshCount(), 1, 'Worker must silently refresh expired upstream token');
   assert.ok(afterExpire.result.content[0].text.includes('up_at_work@acme.com_v2'));
 
+  // 10b. Real HTTP delayed-401 test: 5 in-flight requests return 401 AFTER the first refresh completes.
+  // Verify rotating refresh_token is exchanged once while all 5 delayed requests retry with the fresh token.
+  upstream.expireToken('up_at_work@acme.com_v2');
+  const refreshBeforeDelayed = upstream.getRefreshCount();
+  const mcp401BeforeDelayed = upstream.getMcp401Count();
+  const mcpOkBeforeDelayed = upstream.getMcpOkCount();
+  const delayedGate = upstream.holdDelayed401s('up_at_work@acme.com_v2', 5);
+
+  const delayedTokens = [
+    claudeWork.access_token,
+    codexWork.access_token,
+    claudeWork.access_token,
+    codexWork.access_token,
+    claudeWork.access_token,
+  ];
+  const delayedPromises = delayedTokens.map((bearer, idx) =>
+    mf.dispatchFetch(`${origin}/a/work-mail/mcp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bearer}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 21 + idx,
+        method: 'tools/call',
+        params: { name: 'work_mail_list_messages', arguments: { delayed: true } },
+      }),
+    })
+  );
+  await delayedGate.allInFlight;
+
+  // Trigger request receives immediate 401, completes rotating refresh v2 -> v3, and succeeds on retry.
+  const triggerRes = await mf.dispatchFetch(`${origin}/a/work-mail/mcp`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${codexWork.access_token}`,
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 20,
+      method: 'tools/call',
+      params: { name: 'work_mail_list_messages', arguments: { delayed: false } },
+    }),
+  });
+  assert.equal(triggerRes.status, 200);
+  const triggerBody = await triggerRes.json();
+  assert.ok(triggerBody.result.content[0].text.includes('up_at_work@acme.com_v3'));
+  assert.equal(upstream.getRefreshCount() - refreshBeforeDelayed, 1);
+
+  // Release all 5 stale-token 401s AFTER refresh v2 -> v3 has completed.
+  delayedGate.release();
+  const delayedResponses = await Promise.all(delayedPromises);
+  for (const res of delayedResponses) {
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.ok(body.result.content[0].text.includes('up_at_work@acme.com_v3'));
+  }
+
+  assert.equal(
+    upstream.getRefreshCount() - refreshBeforeDelayed,
+    1,
+    'five delayed 401s after refresh completion must not trigger extra refreshes'
+  );
+  assert.equal(
+    upstream.getMcp401Count() - mcp401BeforeDelayed,
+    6,
+    '1 trigger + 5 delayed requests initially received HTTP 401'
+  );
+  assert.equal(
+    upstream.getMcpOkCount() - mcpOkBeforeDelayed,
+    6,
+    '1 trigger + 5 delayed requests each retried once with the fresh rotated token'
+  );
+
   // 11. Run OAuth Doctor (mcp-passport-cli) against our own gateway alias endpoint -> 0 failures!
   const doctorReport = await runOAuthDoctor(`${origin}/a/work-mail/mcp`, {
     fetchImpl: (u, init) => mf.dispatchFetch(u, init),
@@ -504,7 +629,7 @@ try {
   assert.equal(doctorReport.summary.warn, 0, JSON.stringify(doctorReport, null, 2));
 
   console.log(
-    '✅ E2E passed: multi-account aliases, cross-client Claude+Codex login, audience isolation, tool prefixing, read-only guardrail, rotating silent refresh, and OAuth Doctor (0 fails / 0 warns).'
+    '✅ E2E passed: multi-account aliases, cross-client Claude+Codex login, audience isolation, tool/title prefixing, read-only guardrail, rotating silent refresh + delayed 401 deduplication, and OAuth Doctor (0 fails / 0 warns).'
   );
 } finally {
   await mf.dispose();
