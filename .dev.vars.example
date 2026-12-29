@@ -1,7 +1,9 @@
-# Copy to .dev.vars for local wrangler dev (never commit .dev.vars)
+# Used by Cloudflare's 1-Click Deploy wizard and local `wrangler dev`.
 # Generate two DISTINCT 32+ byte random secrets: `openssl rand -hex 32`
-PUBLIC_ORIGIN=http://127.0.0.1:8787
-OWNER_LOGIN_SECRET=replace-with-random-hex-at-least-32-chars-owner-secret
-VAULT_ENCRYPTION_KEY=replace-with-distinct-random-hex-at-least-32-chars-vault-key
-ALLOW_INSECURE_LOCAL_ORIGIN=true
-ALLOW_PRIVATE_UPSTREAM_FOR_TESTS=false
+PUBLIC_ORIGIN=
+OWNER_LOGIN_SECRET=
+VAULT_ENCRYPTION_KEY=
+
+# Local HTTP development only (uncomment in your local `.dev.vars`, never enable in production):
+# PUBLIC_ORIGIN=http://127.0.0.1:8787
+# ALLOW_INSECURE_LOCAL_ORIGIN=true

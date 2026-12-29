@@ -7,7 +7,52 @@
 [![npm: mcp-passport-cli](https://img.shields.io/npm/v/mcp-passport-cli?label=mcp-passport-cli&color=10b981)](https://www.npmjs.com/package/mcp-passport-cli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](./LICENSE)
 
-![MCP Passport Admin Dashboard](./docs/admin-dashboard.png)
+![MCP Passport Demo](./docs/demo.gif)
+
+---
+
+## Try in 5 Seconds (Zero Setup)
+
+No Cloudflare account needed to test your remote MCP server first. Run the zero-dependency [`mcp-passport-cli`](https://www.npmjs.com/package/mcp-passport-cli) to diagnose RFC 9728, RFC 8414, PKCE `S256`, DCR/CIMD, trailing-slash traps, and CORS compliance live:
+
+```bash
+npx mcp-passport-cli https://mcp.slack.com/mcp
+```
+
+Real output against `https://mcp.slack.com/mcp`:
+
+```text
+MCP Passport CLI · OAuth Doctor  https://mcp.slack.com/mcp
+
+  ✔ PASS  HTTPS Transport
+         Using HTTPS (https://mcp.slack.com).
+  ✔ PASS  401 WWW-Authenticate Challenge (RFC 9728 §5.1)
+         Returned 401 with resource_metadata="https://mcp.slack.com/.well-known/oauth-protected-resource".
+  ▲ WARN  Protected Resource Metadata (RFC 9728)
+         Found at https://mcp.slack.com/.well-known/oauth-protected-resource (resource="https://mcp.slack.com", auth_servers=["https://mcp.slack.com"]).
+  ▲ WARN  Trailing-Slash Sensitivity (Claude Code / Entra Trap)
+         https://mcp.slack.com/.well-known/oauth-protected-resource/mcp/ returned HTTP 404. Clients that append "/" to resource URLs may fail auth.
+  ✔ PASS  Authorization Server Metadata (RFC 8414 / OIDC)
+         Found at https://mcp.slack.com/.well-known/oauth-authorization-server (issuer="https://mcp.slack.com").
+  ✔ PASS  PKCE S256 Support (OAuth 2.1 Required)
+         code_challenge_methods_supported = ["S256"].
+  ✖ FAIL  Client Registration (DCR / CIMD)
+         Neither registration_endpoint (RFC 7591 DCR) nor CIMD is advertised. Claude Code, Codex CLI, and Cursor will fail automatic onboarding (common with Microsoft Entra ID & Slack).
+  ✔ PASS  Refresh Token Grant Support
+         grant_types_supported includes refresh_token.
+  ▲ WARN  CORS Preflight (Web MCP Clients)
+         OPTIONS HTTP 401 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked).
+
+Summary: 5 passed, 3 warnings, 1 failed
+```
+
+Need machine-readable output in CI?
+
+```bash
+npx mcp-passport-cli doctor https://mcp.example.com/mcp --json
+```
+
+You can also run OAuth Doctor interactively from the **OAuth Doctor** tab inside `/admin`.
 
 ---
 
@@ -46,11 +91,11 @@ claude.ai   ──┘                                        └── /a/corp-s
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/henrymeihao/mcp-passport)
 
-1. Click **Deploy to Cloudflare** to provision the Worker with `OAUTH_KV` and `VAULT_KV`.
-2. In **Workers & Pages → `mcp-passport` → Settings → Variables and Secrets**, set:
-   - `PUBLIC_ORIGIN` (Text): your Worker URL without trailing slash (e.g. `https://mcp-passport.<subdomain>.workers.dev`)
-   - `OWNER_LOGIN_SECRET` (Secret): random 32+ char secret (`openssl rand -hex 32`)
-   - `VAULT_ENCRYPTION_KEY` (Secret): a **distinct** random 32+ char secret (`openssl rand -hex 32`)
+1. Click **Deploy to Cloudflare** — the wizard auto-provisions `OAUTH_KV` and `VAULT_KV` from `wrangler.jsonc` and prompts for three values:
+   - `PUBLIC_ORIGIN`: your Worker HTTPS origin without trailing slash (e.g. `https://mcp-passport.<subdomain>.workers.dev`)
+   - `OWNER_LOGIN_SECRET`: random 32+ char secret (`openssl rand -hex 32`)
+   - `VAULT_ENCRYPTION_KEY`: a **distinct** random 32+ char secret (`openssl rand -hex 32`)
+2. If you didn't know your exact `workers.dev` subdomain before the first deploy, set or update `PUBLIC_ORIGIN` in **Workers & Pages → `mcp-passport` → Settings → Variables and Secrets** right after provisioning.
 3. Visit `https://<your-worker>/admin`, unlock with `OWNER_LOGIN_SECRET`, add your aliases, and copy the ready-to-paste `claude mcp add` / `codex mcp add` / Cursor snippets.
 
 ### Option B: CLI Deploy
@@ -71,17 +116,9 @@ openssl rand -hex 32 | npx wrangler secret put VAULT_ENCRYPTION_KEY -c wrangler.
 
 ---
 
-## Official `mcp-passport-cli`
+## Admin Dashboard
 
-Diagnose any remote MCP server's RFC 9728, RFC 8414, PKCE `S256`, DCR/CIMD, trailing-slash, and CORS compliance in one command (published on npm as [`mcp-passport-cli`](https://www.npmjs.com/package/mcp-passport-cli), zero dependencies):
-
-```bash
-npx mcp-passport-cli https://mcp.example.com/mcp
-# Explicit subcommand + JSON output for CI:
-npx mcp-passport-cli doctor https://mcp.example.com/mcp --json
-```
-
-You can also run OAuth Doctor interactively from the **OAuth Doctor** tab inside `/admin`.
+![MCP Passport Admin Dashboard](./docs/admin-dashboard.png)
 
 ---
 
@@ -89,7 +126,9 @@ You can also run OAuth Doctor interactively from the **OAuth Doctor** tab inside
 
 ```bash
 cp .dev.vars.example .dev.vars
-# Fill in two distinct 32+ char secrets in .dev.vars
+# In .dev.vars, set two distinct 32+ char secrets and uncomment:
+#   PUBLIC_ORIGIN=http://127.0.0.1:8787
+#   ALLOW_INSECURE_LOCAL_ORIGIN=true
 npm run dev
 ```
 
