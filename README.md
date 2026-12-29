@@ -6,6 +6,8 @@
 [![CI](https://github.com/henrymeihao/mcp-passport/actions/workflows/ci.yml/badge.svg)](https://github.com/henrymeihao/mcp-passport/actions/workflows/ci.yml)
 [![npm: mcp-passport-cli](https://img.shields.io/npm/v/mcp-passport-cli?label=mcp-passport-cli&color=10b981)](https://www.npmjs.com/package/mcp-passport-cli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](./LICENSE)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-henrymeihao-mcp-passport-f3c9a3ec/badge.svg)](https://www.tensorblock.co/mcp/servers/github-henrymeihao-mcp-passport-f3c9a3ec)
+
 
 ![MCP Passport Demo](./docs/demo.gif)
 
