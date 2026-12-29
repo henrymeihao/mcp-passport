@@ -152,6 +152,10 @@ npm run verify
 
 See [SECURITY.md](./SECURITY.md) for deployment hardening guidelines.
 
+## Glama MCP Directory
+
+Listed on [Glama MCP Servers](https://glama.ai/mcp/servers/henrymeihao/mcp-passport), where you can browse the server details, check its quality score, or test MCP servers online using [Glama MCP Inspector](https://glama.ai/mcp/inspector).
+
 ## License
 
 [MIT](./LICENSE)
