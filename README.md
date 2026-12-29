@@ -54,6 +54,8 @@ npx mcp-passport-cli doctor https://mcp.example.com/mcp --json
 
 You can also run OAuth Doctor interactively from the **OAuth Doctor** tab inside `/admin`.
 
+> **Live Benchmark (Dec 2026):** We audited 20 official first-party remote MCP servers (Linear, Figma, GitHub, Slack, Notion, Stripe, Cloudflare, Supabase, etc.) — only 5/20 passed cleanly. Read the full reproducible report in [docs/oauth-audit-2026.md](./docs/oauth-audit-2026.md).
+
 ---
 
 ## Why MCP Passport?
