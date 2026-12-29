@@ -22,7 +22,7 @@
   "cloudflare": {
     "bindings": {
       "PUBLIC_ORIGIN": {
-        "description": "Your Worker HTTPS origin without trailing slash (e.g. https://mcp-passport.<subdomain>.workers.dev)."
+        "description": "Your Worker HTTPS origin without trailing slash (e.g. https://mcp-passport.your-subdomain.workers.dev)."
       },
       "OWNER_LOGIN_SECRET": {
         "description": "High-entropy random secret (>=32 chars, e.g. `openssl rand -hex 32`) used to unlock /admin and approve MCP client consent."

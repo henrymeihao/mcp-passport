@@ -1,6 +1,5 @@
-# Used by Cloudflare's 1-Click Deploy wizard and local `wrangler dev`.
+# Secrets prompted by Cloudflare's 1-Click Deploy wizard (and used by local `wrangler dev`).
 # Generate two DISTINCT 32+ byte random secrets: `openssl rand -hex 32`
-PUBLIC_ORIGIN=
 OWNER_LOGIN_SECRET=
 VAULT_ENCRYPTION_KEY=
 
