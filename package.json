@@ -52,6 +52,7 @@
     "dev:local": "wrangler dev -c wrangler.local.jsonc",
     "deploy": "wrangler deploy",
     "deploy:local": "wrangler deploy -c wrangler.local.jsonc",
+    "start:stdio": "node src/stdio.js",
     "doctor": "node packages/mcp-passport-cli/bin/mcp-passport-cli.mjs",
     "test:e2e": "node scripts/test-e2e.mjs",
     "verify": "npm test && npm run check && npm run test:e2e"
