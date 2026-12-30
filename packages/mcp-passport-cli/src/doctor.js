@@ -18,10 +18,12 @@ export function normalizeResourceIndicator(rawUrl, stripTrailingSlash = true) {
 }
 
 /**
- * Runs a full MCP OAuth 2.1 / RFC 9728 / RFC 8414 / DCR / CIMD / CORS diagnostic suite
- * against any remote MCP URL. Shared between `npx mcp-passport-cli` and the mcp-passport /admin UI.
+ * Runs a full MCP OAuth 2.1 / RFC 9728 / RFC 8414 / DCR / CIMD / CORS / Streamable-HTTP
+ * diagnostic suite against any remote MCP URL. Shared between `npx mcp-passport-cli`
+ * and the mcp-passport /admin UI.
  */
 export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 8000 } = {}) {
+  const startedAt = Date.now();
   const checks = [];
   const fixes = [];
 
@@ -31,6 +33,8 @@ export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 80
   } catch {
     return {
       target: String(rawUrl),
+      probedAt: new Date().toISOString(),
+      durationMs: Date.now() - startedAt,
       summary: { pass: 0, warn: 0, fail: 1 },
       checks: [{ id: 'url', status: 'fail', title: 'Valid HTTPS URL', detail: 'Input is not a valid URL.' }],
       fixes: ['Provide a full remote MCP endpoint URL, e.g. https://mcp.example.com/mcp'],
@@ -353,18 +357,48 @@ export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 80
       headers: {
         Origin: 'https://claude.ai',
         'Access-Control-Request-Method': 'POST',
-        'Access-Control-Request-Headers': 'authorization, content-type, mcp-session-id',
+        'Access-Control-Request-Headers': 'authorization, content-type, mcp-session-id, mcp-protocol-version',
       },
     });
     const acao = corsRes.headers.get('access-control-allow-origin');
     const acah = corsRes.headers.get('access-control-allow-headers') || '';
-    if (acao) {
+    const aceh = corsRes.headers.get('access-control-expose-headers') || '';
+    const allowHeadersList = acah
+      .split(',')
+      .map(s => s.trim().toLowerCase())
+      .filter(Boolean);
+    const allowsWildcardHeaders = allowHeadersList.includes('*');
+    const missingAuthHeader =
+      allowHeadersList.length > 0 && !allowsWildcardHeaders && !allowHeadersList.includes('authorization');
+    const missingContentType =
+      allowHeadersList.length > 0 && !allowsWildcardHeaders && !allowHeadersList.includes('content-type');
+
+    if (acao && corsRes.status < 400 && !missingAuthHeader && !missingContentType) {
       checks.push({
         id: 'cors',
         status: 'pass',
         title: 'CORS Preflight (Web MCP Clients)',
-        detail: `OPTIONS HTTP ${corsRes.status}, Access-Control-Allow-Origin: ${acao}${acah ? `, Allow-Headers: ${acah}` : ''}.`,
+        detail: `OPTIONS HTTP ${corsRes.status}, Access-Control-Allow-Origin: ${acao}${acah ? `, Allow-Headers: ${acah}` : ''}${aceh ? `, Expose-Headers: ${aceh}` : ''}.`,
       });
+    } else if (acao && corsRes.status >= 400) {
+      checks.push({
+        id: 'cors',
+        status: 'warn',
+        title: 'CORS Preflight (Web MCP Clients)',
+        detail: `OPTIONS returned HTTP ${corsRes.status} (even with ACAO=${acao}); browsers reject non-2xx CORS preflights.`,
+      });
+      fixes.push('Return HTTP 204 for CORS OPTIONS preflight requests before authentication checks.');
+    } else if (acao && (missingAuthHeader || missingContentType)) {
+      const missing = [missingAuthHeader ? 'Authorization' : null, missingContentType ? 'Content-Type' : null]
+        .filter(Boolean)
+        .join(', ');
+      checks.push({
+        id: 'cors',
+        status: 'warn',
+        title: 'CORS Preflight (Web MCP Clients)',
+        detail: `OPTIONS HTTP ${corsRes.status} sets ACAO=${acao}, but Access-Control-Allow-Headers (${acah}) omits ${missing}.`,
+      });
+      fixes.push('Include Authorization, Content-Type, Mcp-Session-Id, and MCP-Protocol-Version in Access-Control-Allow-Headers.');
     } else {
       checks.push({
         id: 'cors',
@@ -372,7 +406,7 @@ export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 80
         title: 'CORS Preflight (Web MCP Clients)',
         detail: `OPTIONS HTTP ${corsRes.status} without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked).`,
       });
-      fixes.push('Allow Origin headers for https://claude.ai and expose Mcp-Session-Id via Access-Control-Expose-Headers.');
+      fixes.push('Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers.');
     }
   } catch (err) {
     checks.push({
@@ -380,6 +414,72 @@ export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 80
       status: 'warn',
       title: 'CORS Preflight (Web MCP Clients)',
       detail: `OPTIONS request failed: ${err.message}`,
+    });
+  }
+
+  // 10. Streamable-HTTP GET SSE probe & RFC 9110 Allow semantics
+  try {
+    const getRes = await timedFetch(target.toString(), {
+      method: 'GET',
+      headers: {
+        Accept: 'text/event-stream',
+      },
+    });
+    const allow = getRes.headers.get('allow') || '';
+    const getCt = (getRes.headers.get('content-type') || '').toLowerCase();
+    try {
+      await getRes.body?.cancel?.();
+    } catch {
+      // Ignore stream cancellation error
+    }
+
+    if (getRes.status === 401 || (getRes.status === 200 && getCt.includes('text/event-stream'))) {
+      checks.push({
+        id: 'http_method_semantics',
+        status: 'pass',
+        title: 'Streamable-HTTP GET Probe (RFC 9110 / MCP)',
+        detail:
+          getRes.status === 401
+            ? 'GET returned HTTP 401 (auth required before opening standalone SSE stream).'
+            : 'GET returned HTTP 200 text/event-stream.',
+      });
+    } else if (getRes.status === 405) {
+      const advertisedPost = allow
+        .split(',')
+        .map(m => m.trim().toUpperCase())
+        .includes('POST');
+      if (advertisedPost) {
+        checks.push({
+          id: 'http_method_semantics',
+          status: 'pass',
+          title: 'Streamable-HTTP GET Probe (RFC 9110 / MCP)',
+          detail: `GET returned HTTP 405 (no standalone SSE) with Allow: ${allow}.`,
+        });
+      } else {
+        checks.push({
+          id: 'http_method_semantics',
+          status: 'warn',
+          title: 'Streamable-HTTP GET Probe (RFC 9110 / MCP)',
+          detail: allow
+            ? `GET returned HTTP 405 with Allow: ${allow}, which omits POST.`
+            : 'GET returned HTTP 405 without an RFC 9110 Allow header advertising POST.',
+        });
+        fixes.push('Include `Allow: POST, OPTIONS` on HTTP 405 responses to GET SSE probes (RFC 9110 §15.5.6).');
+      }
+    } else {
+      checks.push({
+        id: 'http_method_semantics',
+        status: 'warn',
+        title: 'Streamable-HTTP GET Probe (RFC 9110 / MCP)',
+        detail: `GET SSE probe returned HTTP ${getRes.status} (expected 401, 200 text/event-stream, or 405 with Allow).`,
+      });
+    }
+  } catch (err) {
+    checks.push({
+      id: 'http_method_semantics',
+      status: 'warn',
+      title: 'Streamable-HTTP GET Probe (RFC 9110 / MCP)',
+      detail: `GET SSE probe failed: ${err.message}`,
     });
   }
 
@@ -391,6 +491,8 @@ export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 80
 
   return {
     target: target.toString(),
+    probedAt: new Date().toISOString(),
+    durationMs: Date.now() - startedAt,
     mcpStatus,
     summary,
     checks,
@@ -400,4 +502,118 @@ export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 80
       authorizationServer: asMeta,
     },
   };
+}
+
+/**
+ * Evaluates whether a single report or array of reports breaches the configured CI gate.
+ * `failOn`: 'fail' (default) | 'warn' | 'never'
+ */
+export function shouldFailGate(reportOrReports, failOn = 'fail') {
+  if (failOn === 'never') return false;
+  const list = Array.isArray(reportOrReports) ? reportOrReports : [reportOrReports];
+  const totalFail = list.reduce((sum, r) => sum + (r?.summary?.fail || 0), 0);
+  const totalWarn = list.reduce((sum, r) => sum + (r?.summary?.warn || 0), 0);
+  if (failOn === 'warn') return totalFail > 0 || totalWarn > 0;
+  return totalFail > 0;
+}
+
+/**
+ * Runs `runOAuthDoctor` over multiple targets with bounded concurrency and optional retry on network failures.
+ * Each target can be a URL string or `{ name?, url, note? }`.
+ */
+export async function runBatchOAuthDoctor(
+  targets,
+  { concurrency = 4, timeoutMs = 8000, retries = 1, fetchImpl = fetch } = {}
+) {
+  const normalized = targets.map(t => (typeof t === 'string' ? { url: t } : t));
+  const results = new Array(normalized.length);
+  let cursor = 0;
+
+  const probeOne = async entry => {
+    let lastReport = null;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const report = await runOAuthDoctor(entry.url, { fetchImpl, timeoutMs });
+      lastReport = report;
+      const unreachable = report.checks.some(
+        c => c.id === 'www_authenticate' && c.status === 'fail' && /Request failed:/i.test(c.detail)
+      );
+      if (!unreachable || attempt === retries) break;
+      await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
+    }
+    return {
+      ...(entry.name ? { name: entry.name } : {}),
+      ...(entry.note ? { note: entry.note } : {}),
+      ...lastReport,
+    };
+  };
+
+  const workerCount = Math.max(1, Math.min(concurrency, normalized.length || 1));
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (cursor < normalized.length) {
+        const idx = cursor++;
+        results[idx] = await probeOne(normalized[idx]);
+      }
+    })
+  );
+
+  return results;
+}
+
+function escapeMd(text) {
+  return String(text ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+}
+
+function statusBadge(status) {
+  if (status === 'pass') return 'Pass';
+  if (status === 'warn') return 'Warn';
+  if (status === 'fail') return '**Fail**';
+  return '—';
+}
+
+/**
+ * Formats one or more OAuth Doctor reports as GitHub-Flavored Markdown (ready for $GITHUB_STEP_SUMMARY or PR comments).
+ */
+export function formatDoctorMarkdown(reportOrReports, { title = 'MCP Passport · OAuth 2.1 Audit' } = {}) {
+  const isBatch = Array.isArray(reportOrReports);
+  if (!isBatch) {
+    const r = reportOrReports;
+    const lines = [
+      `## ${title}`,
+      '',
+      `**Target:** \`${r.target}\` · **Summary:** ${r.summary.pass} passed, ${r.summary.warn} warnings, ${r.summary.fail} failed`,
+      '',
+      '| Status | Check | Details |',
+      '| :---: | :--- | :--- |',
+    ];
+    for (const c of r.checks) {
+      lines.push(`| ${statusBadge(c.status)} | ${escapeMd(c.title)} | ${escapeMd(c.detail)} |`);
+    }
+    if (r.fixes.length > 0) {
+      lines.push('', '### Recommended Fixes', '');
+      for (const fix of r.fixes) lines.push(`- ${fix}`);
+    }
+    return lines.join('\n');
+  }
+
+  const list = reportOrReports;
+  const cleanCount = list.filter(r => r.summary.fail === 0 && r.summary.warn === 0).length;
+  const failCount = list.filter(r => r.summary.fail > 0).length;
+  const lines = [
+    `## ${title}`,
+    '',
+    `**Audited:** ${list.length} endpoints · **Clean Pass:** ${cleanCount}/${list.length} · **Hard Fail:** ${failCount}/${list.length}`,
+    '',
+    '| # | Target | Score (P/W/F) | DCR / CIMD | Trailing `/` | CORS | GET / 405 |',
+    '| :-: | :--- | :---: | :---: | :---: | :---: | :---: |',
+  ];
+  list.forEach((r, idx) => {
+    const byId = Object.fromEntries(r.checks.map(c => [c.id, c.status]));
+    const label = r.name ? `**${escapeMd(r.name)}** (\`${r.target}\`)` : `\`${r.target}\``;
+    const score = `${r.summary.pass} / ${r.summary.warn} / ${r.summary.fail}`;
+    lines.push(
+      `| ${idx + 1} | ${label} | ${score} | ${statusBadge(byId.dcr_cimd)} | ${statusBadge(byId.trailing_slash)} | ${statusBadge(byId.cors)} | ${statusBadge(byId.http_method_semantics)} |`
+    );
+  });
+  return lines.join('\n');
 }

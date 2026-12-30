@@ -46,15 +46,29 @@ MCP Passport CLI · OAuth Doctor  https://mcp.slack.com/mcp
 Summary: 5 passed, 3 warnings, 1 failed
 ```
 
-Need machine-readable output in CI?
+Need machine-readable output or a CI quality gate in GitHub Actions?
 
 ```bash
-npx mcp-passport-cli doctor https://mcp.example.com/mcp --json
+# Strict CI gate + Markdown table directly into GitHub Actions Step Summary
+npx mcp-passport-cli doctor https://mcp.example.com/mcp --fail-on fail --markdown >> "$GITHUB_STEP_SUMMARY"
+
+# Batch audit from a JSON/text list
+npx mcp-passport-cli doctor --file scorecard/servers.json --format json --fail-on never
+```
+
+Drop-in GitHub Actions job for any remote MCP server repo:
+
+```yaml
+- name: MCP OAuth 2.1 CI Gate
+  run: |
+    npx -y mcp-passport-cli doctor https://your-mcp.example.com/mcp \
+      --fail-on fail \
+      --markdown >> "$GITHUB_STEP_SUMMARY"
 ```
 
 You can also run OAuth Doctor interactively from the **OAuth Doctor** tab inside `/admin`.
 
-> **Live Benchmark (Dec 2026):** We audited 20 official first-party remote MCP servers (Linear, Figma, GitHub, Slack, Notion, Stripe, Cloudflare, Supabase, etc.) — only 5/20 passed cleanly. Read the full reproducible report in [docs/oauth-audit-2026.md](./docs/oauth-audit-2026.md).
+> **Weekly Live Scorecard:** GitHub Actions re-audits **20 official first-party remote MCP servers** (Linear, Figma, GitHub, Slack, Notion, Stripe, Cloudflare, Supabase, etc.) every week. Browse the **[Interactive Live Scorecard](https://henrymeihao.github.io/mcp-passport/scorecard/)**, the auto-updated [docs/scorecard/README.md](./docs/scorecard/README.md), or the original analysis in [docs/oauth-audit-2026.md](./docs/oauth-audit-2026.md).
 
 ---
 

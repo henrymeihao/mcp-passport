@@ -1,0 +1,126 @@
+{
+  "title": "Official Remote MCP OAuth 2.1 Live Scorecard",
+  "description": "Weekly automated OAuth 2.1, RFC 9728, RFC 8414, PKCE S256, DCR/CIMD, trailing-slash, CORS, and Streamable-HTTP compliance audit of 20 official first-party remote MCP servers.",
+  "servers": [
+    {
+      "id": "linear",
+      "name": "Linear",
+      "url": "https://mcp.linear.app/mcp",
+      "category": "Issue Tracking"
+    },
+    {
+      "id": "figma",
+      "name": "Figma",
+      "url": "https://mcp.figma.com/mcp",
+      "category": "Design"
+    },
+    {
+      "id": "atlassian",
+      "name": "Atlassian (v2)",
+      "url": "https://mcp.atlassian.com/v2/mcp",
+      "category": "Productivity"
+    },
+    {
+      "id": "square",
+      "name": "Square",
+      "url": "https://mcp.squareup.com/mcp",
+      "category": "Payments"
+    },
+    {
+      "id": "canva",
+      "name": "Canva",
+      "url": "https://mcp.canva.com/mcp",
+      "category": "Design"
+    },
+    {
+      "id": "notion",
+      "name": "Notion",
+      "url": "https://mcp.notion.com/mcp",
+      "category": "Knowledge Base"
+    },
+    {
+      "id": "cloudflare-bindings",
+      "name": "Cloudflare Bindings",
+      "url": "https://bindings.mcp.cloudflare.com/mcp",
+      "category": "Cloud / Infra"
+    },
+    {
+      "id": "paypal",
+      "name": "PayPal",
+      "url": "https://mcp.paypal.com/mcp",
+      "category": "Payments"
+    },
+    {
+      "id": "intercom",
+      "name": "Intercom",
+      "url": "https://mcp.intercom.com/mcp",
+      "category": "Customer Support"
+    },
+    {
+      "id": "sentry",
+      "name": "Sentry",
+      "url": "https://mcp.sentry.dev/mcp",
+      "category": "Observability"
+    },
+    {
+      "id": "neon",
+      "name": "Neon",
+      "url": "https://mcp.neon.tech/mcp",
+      "category": "Database"
+    },
+    {
+      "id": "posthog",
+      "name": "PostHog",
+      "url": "https://mcp.posthog.com/mcp",
+      "category": "Analytics"
+    },
+    {
+      "id": "stripe",
+      "name": "Stripe",
+      "url": "https://mcp.stripe.com",
+      "category": "Payments"
+    },
+    {
+      "id": "vercel",
+      "name": "Vercel",
+      "url": "https://mcp.vercel.com",
+      "category": "Cloud / Infra"
+    },
+    {
+      "id": "supabase",
+      "name": "Supabase",
+      "url": "https://mcp.supabase.com/mcp",
+      "category": "Database"
+    },
+    {
+      "id": "zapier",
+      "name": "Zapier",
+      "url": "https://mcp.zapier.com/api/mcp/mcp",
+      "category": "Automation"
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "url": "https://api.githubcopilot.com/mcp",
+      "category": "Developer Tools"
+    },
+    {
+      "id": "box",
+      "name": "Box",
+      "url": "https://mcp.box.com/",
+      "category": "Storage"
+    },
+    {
+      "id": "asana",
+      "name": "Asana",
+      "url": "https://mcp.asana.com/v2/mcp",
+      "category": "Project Management"
+    },
+    {
+      "id": "slack",
+      "name": "Slack",
+      "url": "https://mcp.slack.com/mcp",
+      "category": "Communication"
+    }
+  ]
+}

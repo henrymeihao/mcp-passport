@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Remote MCP OAuth 2.1 Live Scorecard · MCP Passport</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23059669'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <meta name="description" content="Weekly automated OAuth 2.1, RFC 9728, RFC 8414, PKCE S256, DCR/CIMD, trailing-slash, CORS, and Streamable-HTTP compliance audit of 20 official remote MCP servers." />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --accent: #059669;
+      --accent-soft: rgba(5, 150, 105, 0.12);
+      --pass-bg: rgba(16, 185, 129, 0.13);
+      --pass-fg: #047857;
+      --warn-bg: rgba(245, 158, 11, 0.15);
+      --warn-fg: #b45309;
+      --fail-bg: rgba(239, 68, 68, 0.14);
+      --fail-fg: #b91c1c;
+      --radius: 12px;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-2: #1e293b;
+        --border: #1f2937;
+        --text: #f1f5f9;
+        --muted: #cbd5e1;
+        --subtle: #94a3b8;
+        --accent: #10b981;
+        --accent-soft: rgba(16, 185, 129, 0.16);
+        --pass-bg: rgba(16, 185, 129, 0.18);
+        --pass-fg: #34d399;
+        --warn-bg: rgba(245, 158, 11, 0.2);
+        --warn-fg: #fbbf24;
+        --fail-bg: rgba(239, 68, 68, 0.2);
+        --fail-fg: #f87171;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85em;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.6rem, 3vw, 2.15rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      max-width: 68ch;
+      font-size: 0.96rem;
+    }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn:hover { opacity: 0.92; text-decoration: none; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .card-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--subtle);
+      margin-bottom: 6px;
+    }
+    .card-value {
+      font-size: 1.7rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .card-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .changes-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 20px;
+    }
+    .changes-banner h2 {
+      margin: 0 0 6px;
+      font-size: 0.95rem;
+    }
+    .changes-banner ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .search {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.88rem;
+      min-width: 220px;
+    }
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+      box-shadow: var(--shadow);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th {
+      text-align: left;
+      padding: 12px 14px;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--subtle);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+      white-space: nowrap;
+    }
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tr.data-row {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    tr.data-row:hover { background: var(--surface-2); }
+    tr.data-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    tr.detail-row td {
+      background: var(--surface-2);
+      padding: 16px 18px;
+    }
+    .platform-name { font-weight: 700; display: block; }
+    .platform-meta { font-size: 0.78rem; color: var(--subtle); }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-pass { background: var(--pass-bg); color: var(--pass-fg); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .badge-fail { background: var(--fail-bg); color: var(--fail-fg); }
+    .badge-na { background: transparent; color: var(--subtle); font-weight: 500; }
+    .score-num { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+    .checks-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .check-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .check-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-weight: 600;
+      font-size: 0.82rem;
+    }
+    .check-detail {
+      font-size: 0.79rem;
+      color: var(--muted);
+      word-break: break-word;
+    }
+    .repro-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+    }
+    .copy-btn {
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cta-box {
+      margin-top: 28px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+    }
+    .cta-box h3 { margin: 0 0 6px; font-size: 1rem; }
+    .cta-box p { margin: 0 0 10px; color: var(--muted); font-size: 0.88rem; }
+    pre {
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-size: 0.8rem;
+    }
+    footer {
+      margin-top: 28px;
+      font-size: 0.82rem;
+      color: var(--subtle);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">Live Weekly Benchmark · mcp-passport-cli v0.2.0</div>
+        <h1>Official Remote MCP OAuth 2.1 Scorecard</h1>
+        <p class="subtitle">
+          Automated weekly live probes of <strong>20</strong> official first-party remote MCP servers for RFC 9728, RFC 8414, PKCE S256, DCR/CIMD, trailing-slash tolerance, browser CORS preflight, and Streamable-HTTP GET/405 semantics. Click any row to inspect all checks.
+        </p>
+      </div>
+      <div class="header-actions">
+        <a class="btn" href="./latest.json">JSON Data</a>
+        <a class="btn" href="https://github.com/henrymeihao/mcp-passport/blob/main/scorecard/servers.json">Add / Fix Server</a>
+        <a class="btn btn-primary" href="https://github.com/henrymeihao/mcp-passport">GitHub · MCP Passport</a>
+      </div>
+    </header>
+
+    <section class="cards" aria-label="Summary metrics">
+      <div class="card">
+        <div class="card-label">Clean Pass</div>
+        <div class="card-value" style="color: var(--pass-fg)">4 / 20</div>
+        <div class="card-sub">20% pass with 0 warns, 0 fails</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Hard Failures</div>
+        <div class="card-value" style="color: var(--fail-fg)">4 / 20</div>
+        <div class="card-sub">4 lack DCR &amp; CIMD registration</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Trailing-Slash Trap</div>
+        <div class="card-value" style="color: var(--warn-fg)">7 / 17</div>
+        <div class="card-sub">41% of path endpoints 404 on <code>/</code></div>
+      </div>
+      <div class="card">
+        <div class="card-label">Browser CORS Gaps</div>
+        <div class="card-value" style="color: var(--warn-fg)">10 / 20</div>
+        <div class="card-sub">50% block <code>claude.ai</code> preflight</div>
+      </div>
+      <div class="card">
+        <div class="card-label">GET / 405 Allow Gaps</div>
+        <div class="card-value" style="color: var(--warn-fg)">1 / 20</div>
+        <div class="card-sub">RFC 9110 Streamable-HTTP GET probe</div>
+      </div>
+    </section>
+
+    <div id="changes-root"></div>
+
+    <div class="toolbar">
+      <div class="filters" role="group" aria-label="Filter servers">
+        <button class="pill" data-filter="all" aria-pressed="true">All (20)</button>
+        <button class="pill" data-filter="clean" aria-pressed="false">Clean Pass (4)</button>
+        <button class="pill" data-filter="warn" aria-pressed="false">Warnings Only (12)</button>
+        <button class="pill" data-filter="fail" aria-pressed="false">Hard Fail (4)</button>
+        <button class="pill" data-filter="no-dcr" aria-pressed="false">No DCR/CIMD (4)</button>
+        <button class="pill" data-filter="slash" aria-pressed="false">Trailing / Trap (7)</button>
+        <button class="pill" data-filter="cors" aria-pressed="false">CORS Gap (10)</button>
+      </div>
+      <input id="search-input" class="search" type="search" placeholder="Filter by platform or URL..." aria-label="Filter by platform or URL" />
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Platform</th>
+            <th>Score (P/W/F)</th>
+            <th>DCR / CIMD</th>
+            <th>Trailing /</th>
+            <th>CORS</th>
+            <th>GET / 405</th>
+            <th>Key Finding</th>
+          </tr>
+        </thead>
+        <tbody id="scorecard-body"></tbody>
+      </table>
+    </div>
+
+    <section class="cta-box">
+      <div>
+        <h3>Run as a CI Quality Gate (Zero Install)</h3>
+        <p>Audit your own remote MCP server locally or gate PRs in GitHub Actions with <code>mcp-passport-cli</code>:</p>
+        <pre><code>npx mcp-passport-cli doctor https://your-mcp.example.com/mcp \
+  --fail-on fail --markdown &gt;&gt; "$GITHUB_STEP_SUMMARY"</code></pre>
+      </div>
+      <div>
+        <h3>Need to Bridge Non-DCR Servers or Multi-Account Logins?</h3>
+        <p>Deploy <strong>MCP Passport</strong> on Cloudflare Workers free tier for isolated per-account aliases, Entra/Slack DCR bridging, rotating refresh-token renewal, and fail-closed read-only guardrails.</p>
+        <a class="btn btn-primary" href="https://github.com/henrymeihao/mcp-passport">Explore MCP Passport &rarr;</a>
+      </div>
+    </section>
+
+    <footer>
+      <span>Last live probe: <strong>2026-12-30</strong> (<code>2026-12-30T14:52:25.748Z</code>)</span>
+      <span>MIT License · Built with <a href="https://www.npmjs.com/package/mcp-passport-cli">mcp-passport-cli</a></span>
+    </footer>
+  </div>
+
+  <script>
+    const SNAPSHOT = {"generatedAt":"2026-12-30T14:52:25.748Z","cliVersion":"0.2.0","summary":{"total":20,"clean":4,"withWarnings":12,"withFailures":4,"metrics":{"dcrCimd":{"applicable":20,"pass":16,"warn":0,"fail":4},"trailingSlash":{"applicable":17,"pass":10,"warn":7,"fail":0},"cors":{"applicable":20,"pass":10,"warn":10,"fail":0},"httpMethodSemantics":{"applicable":20,"pass":19,"warn":1,"fail":0}}},"changes":[],"history":[{"date":"2026-12-30","total":20,"clean":4,"withWarnings":12,"withFailures":4}],"servers":[{"id":"linear","name":"Linear","url":"https://mcp.linear.app/mcp","category":"Issue Tracking","probedAt":"2026-12-30T14:52:04.604Z","durationMs":2316,"mcpStatus":401,"summary":{"pass":10,"warn":0,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.linear.app)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.linear.app/.well-known/oauth-protected-resource/mcp\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.linear.app/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.linear.app/mcp\", auth_servers=[\"https://mcp.linear.app\"])."},{"id":"trailing_slash","status":"pass","title":"Trailing-Slash Tolerance","detail":"Both canonical and trailing-slash protected-resource URLs resolve cleanly."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://mcp.linear.app/.well-known/oauth-authorization-server (issuer=\"https://mcp.linear.app\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://mcp.linear.app/register · CIMD: supported"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"pass","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 204, Access-Control-Allow-Origin: https://claude.ai, Allow-Headers: Authorization, *, Expose-Headers: WWW-Authenticate, Retry-After."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":[]},{"id":"atlassian","name":"Atlassian (v2)","url":"https://mcp.atlassian.com/v2/mcp","category":"Productivity","probedAt":"2026-12-30T14:52:04.371Z","durationMs":2064,"mcpStatus":401,"summary":{"pass":10,"warn":0,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.atlassian.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.atlassian.com/.well-known/oauth-protected-resource/v2/mcp\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.atlassian.com/.well-known/oauth-protected-resource/v2/mcp (resource=\"https://mcp.atlassian.com/v2/mcp\", auth_servers=[\"https://auth.atlassian.com/VCeDsk8ZHncYF1g234fKtc4lNipbBhu3\"])."},{"id":"trailing_slash","status":"pass","title":"Trailing-Slash Tolerance","detail":"Both canonical and trailing-slash protected-resource URLs resolve cleanly."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://auth.atlassian.com/.well-known/oauth-authorization-server/VCeDsk8ZHncYF1g234fKtc4lNipbBhu3 (issuer=\"https://auth.atlassian.com/VCeDsk8ZHncYF1g234fKtc4lNipbBhu3\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://auth.atlassian.com/VCeDsk8ZHncYF1g234fKtc4lNipbBhu3/dcr/register · CIMD: supported"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"pass","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 204, Access-Control-Allow-Origin: *, Allow-Headers: *."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":[]},{"id":"square","name":"Square","url":"https://mcp.squareup.com/mcp","category":"Payments","probedAt":"2026-12-30T14:52:07.253Z","durationMs":4945,"mcpStatus":401,"summary":{"pass":10,"warn":0,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.squareup.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.squareup.com/.well-known/oauth-protected-resource/mcp\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.squareup.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.squareup.com/mcp\", auth_servers=[\"https://mcp.squareup.com\"])."},{"id":"trailing_slash","status":"pass","title":"Trailing-Slash Tolerance","detail":"Both canonical and trailing-slash protected-resource URLs resolve cleanly."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://mcp.squareup.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.squareup.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://mcp.squareup.com/register"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"pass","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 204, Access-Control-Allow-Origin: https://claude.ai, Allow-Headers: Authorization, *, Expose-Headers: WWW-Authenticate, Retry-After."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":[]},{"id":"canva","name":"Canva","url":"https://mcp.canva.com/mcp","category":"Design","probedAt":"2026-12-30T14:52:07.688Z","durationMs":3316,"mcpStatus":401,"summary":{"pass":10,"warn":0,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.canva.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.canva.com/.well-known/oauth-protected-resource/mcp\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.canva.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.canva.com/mcp\", auth_servers=[\"https://mcp.canva.com\"])."},{"id":"trailing_slash","status":"pass","title":"Trailing-Slash Tolerance","detail":"Both canonical and trailing-slash protected-resource URLs resolve cleanly."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://mcp.canva.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.canva.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"plain\",\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://mcp.canva.com/register · CIMD: supported"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"pass","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 204, Access-Control-Allow-Origin: https://claude.ai, Allow-Headers: Authorization, *."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":[]},{"id":"figma","name":"Figma","url":"https://mcp.figma.com/mcp","category":"Design","probedAt":"2026-12-30T14:52:05.286Z","durationMs":2978,"mcpStatus":401,"summary":{"pass":9,"warn":1,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.figma.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.figma.com/.well-known/oauth-protected-resource (resource=\"https://mcp.figma.com/mcp\", auth_servers=[\"https://api.figma.com\"])."},{"id":"trailing_slash","status":"pass","title":"Trailing-Slash Tolerance","detail":"Both canonical and trailing-slash protected-resource URLs resolve cleanly."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://api.figma.com/.well-known/oauth-authorization-server (issuer=\"https://api.figma.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://api.figma.com/v1/oauth/mcp/register"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"pass","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 200, Access-Control-Allow-Origin: *, Allow-Headers: Content-Type,X-Figma-Token,Authorization,mcp-protocol-version, Expose-Headers: Retry-After, X-Figma-Plan-Tier, X-Figma-Rate-Limit-Type, X-Figma-Upgrade-Link, WWW-Authenticate."},{"id":"http_method_semantics","status":"warn","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 405 without an RFC 9110 Allow header advertising POST."}],"fixes":["Include `Allow: POST, OPTIONS` on HTTP 405 responses to GET SSE probes (RFC 9110 §15.5.6)."]},{"id":"notion","name":"Notion","url":"https://mcp.notion.com/mcp","category":"Knowledge Base","probedAt":"2026-12-30T14:52:07.798Z","durationMs":3194,"mcpStatus":401,"summary":{"pass":9,"warn":1,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.notion.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.notion.com/.well-known/oauth-protected-resource/mcp\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.notion.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.notion.com/mcp\", auth_servers=[\"https://mcp.notion.com\"])."},{"id":"trailing_slash","status":"warn","title":"Trailing-Slash Sensitivity (Claude Code / Entra Trap)","detail":"https://mcp.notion.com/.well-known/oauth-protected-resource/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://mcp.notion.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.notion.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://mcp.notion.com/register · CIMD: supported"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"pass","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 204, Access-Control-Allow-Origin: https://claude.ai, Allow-Headers: Authorization, *, Expose-Headers: WWW-Authenticate, Retry-After."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically)."]},{"id":"paypal","name":"PayPal","url":"https://mcp.paypal.com/mcp","category":"Payments","probedAt":"2026-12-30T14:52:09.736Z","durationMs":2483,"mcpStatus":401,"summary":{"pass":9,"warn":1,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.paypal.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.paypal.com/.well-known/oauth-protected-resource/mcp\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.paypal.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.paypal.com/mcp\", auth_servers=[\"https://mcp.paypal.com\"])."},{"id":"trailing_slash","status":"warn","title":"Trailing-Slash Sensitivity (Claude Code / Entra Trap)","detail":"https://mcp.paypal.com/.well-known/oauth-protected-resource/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://mcp.paypal.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.paypal.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://mcp.paypal.com/register · CIMD: supported"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"pass","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 204, Access-Control-Allow-Origin: https://claude.ai, Allow-Headers: Authorization, *, Expose-Headers: WWW-Authenticate, Retry-After."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically)."]},{"id":"intercom","name":"Intercom","url":"https://mcp.intercom.com/mcp","category":"Customer Support","probedAt":"2026-12-30T14:52:10.583Z","durationMs":2918,"mcpStatus":401,"summary":{"pass":9,"warn":1,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.intercom.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.intercom.com/.well-known/oauth-protected-resource/mcp\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.intercom.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.intercom.com/mcp\", auth_servers=[\"https://mcp.intercom.com\"])."},{"id":"trailing_slash","status":"warn","title":"Trailing-Slash Sensitivity (Claude Code / Entra Trap)","detail":"https://mcp.intercom.com/.well-known/oauth-protected-resource/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://mcp.intercom.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.intercom.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://mcp.intercom.com/register"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"pass","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 204, Access-Control-Allow-Origin: https://claude.ai, Allow-Headers: Authorization, *."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically)."]},{"id":"sentry","name":"Sentry","url":"https://mcp.sentry.dev/mcp","category":"Observability","probedAt":"2026-12-30T14:52:11.857Z","durationMs":4169,"mcpStatus":401,"summary":{"pass":9,"warn":1,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.sentry.dev)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.sentry.dev/.well-known/oauth-protected-resource/mcp\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.sentry.dev/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.sentry.dev/mcp\", auth_servers=[\"https://mcp.sentry.dev\"])."},{"id":"trailing_slash","status":"pass","title":"Trailing-Slash Tolerance","detail":"Both canonical and trailing-slash protected-resource URLs resolve cleanly."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://mcp.sentry.dev/.well-known/oauth-authorization-server (issuer=\"https://mcp.sentry.dev\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://mcp.sentry.dev/oauth/register · CIMD: supported"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"warn","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 204 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."]},{"id":"neon","name":"Neon","url":"https://mcp.neon.tech/mcp","category":"Database","probedAt":"2026-12-30T14:52:13.952Z","durationMs":6154,"mcpStatus":401,"summary":{"pass":9,"warn":1,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.neon.tech)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.neon.tech/.well-known/oauth-protected-resource/mcp\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.neon.tech/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.neon.tech/mcp\", auth_servers=[\"https://mcp.neon.tech\"])."},{"id":"trailing_slash","status":"pass","title":"Trailing-Slash Tolerance","detail":"Both canonical and trailing-slash protected-resource URLs resolve cleanly."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://mcp.neon.tech/.well-known/oauth-authorization-server (issuer=\"https://mcp.neon.tech\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://mcp.neon.tech/api/register · CIMD: supported"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"warn","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 204 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."]},{"id":"posthog","name":"PostHog","url":"https://mcp.posthog.com/mcp","category":"Analytics","probedAt":"2026-12-30T14:52:15.970Z","durationMs":6233,"mcpStatus":401,"summary":{"pass":9,"warn":1,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.posthog.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.posthog.com/.well-known/oauth-protected-resource/mcp\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.posthog.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.posthog.com/mcp\", auth_servers=[\"https://oauth.posthog.com\"])."},{"id":"trailing_slash","status":"pass","title":"Trailing-Slash Tolerance","detail":"Both canonical and trailing-slash protected-resource URLs resolve cleanly."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://oauth.posthog.com/.well-known/oauth-authorization-server (issuer=\"https://oauth.posthog.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://oauth.posthog.com/oauth/register/ · CIMD: supported"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"warn","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 401 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."]},{"id":"stripe","name":"Stripe","url":"https://mcp.stripe.com","category":"Payments","probedAt":"2026-12-30T14:52:14.293Z","durationMs":3710,"mcpStatus":401,"summary":{"pass":8,"warn":1,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.stripe.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.stripe.com/.well-known/oauth-protected-resource\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.stripe.com/.well-known/oauth-protected-resource (resource=\"https://mcp.stripe.com\", auth_servers=[\"https://access.stripe.com/mcp\"])."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://access.stripe.com/.well-known/oauth-authorization-server/mcp (issuer=\"https://access.stripe.com/mcp\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://access.stripe.com/mcp/oauth2/register"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"warn","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 204 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."]},{"id":"vercel","name":"Vercel","url":"https://mcp.vercel.com","category":"Cloud / Infra","probedAt":"2026-12-30T14:52:14.310Z","durationMs":2453,"mcpStatus":401,"summary":{"pass":8,"warn":1,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.vercel.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.vercel.com/.well-known/oauth-protected-resource\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.vercel.com/.well-known/oauth-protected-resource (resource=\"https://mcp.vercel.com/\", auth_servers=[\"https://vercel.com\"])."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://vercel.com/.well-known/oauth-authorization-server (issuer=\"https://vercel.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://api.vercel.com/login/oauth/register · CIMD: supported"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"warn","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 204 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."]},{"id":"cloudflare-bindings","name":"Cloudflare Bindings","url":"https://bindings.mcp.cloudflare.com/mcp","category":"Cloud / Infra","probedAt":"2026-12-30T14:52:07.665Z","durationMs":2379,"mcpStatus":401,"summary":{"pass":8,"warn":2,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://bindings.mcp.cloudflare.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://bindings.mcp.cloudflare.com/.well-known/oauth-protected-resource/mcp\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://bindings.mcp.cloudflare.com/.well-known/oauth-protected-resource/mcp (resource=\"https://bindings.mcp.cloudflare.com/mcp\", auth_servers=[\"https://bindings.mcp.cloudflare.com\"])."},{"id":"trailing_slash","status":"warn","title":"Trailing-Slash Sensitivity (Claude Code / Entra Trap)","detail":"https://bindings.mcp.cloudflare.com/.well-known/oauth-protected-resource/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://bindings.mcp.cloudflare.com/.well-known/oauth-authorization-server (issuer=\"https://bindings.mcp.cloudflare.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://bindings.mcp.cloudflare.com/register"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"warn","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS returned HTTP 403 (even with ACAO=*); browsers reject non-2xx CORS preflights."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically).","Return HTTP 204 for CORS OPTIONS preflight requests before authentication checks."]},{"id":"supabase","name":"Supabase","url":"https://mcp.supabase.com/mcp","category":"Database","probedAt":"2026-12-30T14:52:17.222Z","durationMs":3270,"mcpStatus":401,"summary":{"pass":8,"warn":2,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.supabase.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.supabase.com/.well-known/oauth-protected-resource/mcp\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.supabase.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.supabase.com/mcp\", auth_servers=[\"https://api.supabase.com\"])."},{"id":"trailing_slash","status":"warn","title":"Trailing-Slash Sensitivity (Claude Code / Entra Trap)","detail":"https://mcp.supabase.com/.well-known/oauth-protected-resource/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://api.supabase.com/.well-known/oauth-authorization-server (issuer=\"https://api.supabase.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\",\"plain\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://api.supabase.com/platform/oauth/apps/register"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"warn","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 204 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically).","Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."]},{"id":"zapier","name":"Zapier","url":"https://mcp.zapier.com/api/mcp/mcp","category":"Automation","probedAt":"2026-12-30T14:52:20.062Z","durationMs":5769,"mcpStatus":401,"summary":{"pass":8,"warn":2,"fail":0},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.zapier.com)."},{"id":"www_authenticate","status":"warn","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 (Bearer realm=\"Zapier MCP\", error=\"invalid_token\"), but missing resource_metadata=\"...\" parameter."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.zapier.com/.well-known/oauth-protected-resource/api/mcp/mcp (resource=\"https://mcp.zapier.com/api/mcp/mcp\", auth_servers=[\"https://mcp.zapier.com\"])."},{"id":"trailing_slash","status":"pass","title":"Trailing-Slash Tolerance","detail":"Both canonical and trailing-slash protected-resource URLs resolve cleanly."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://mcp.zapier.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.zapier.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"pass","title":"Client Registration (DCR / CIMD)","detail":"DCR: https://mcp.zapier.com/api/v1/oauth/register"},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"warn","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 204 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Return `WWW-Authenticate: Bearer realm=\"OAuth\", resource_metadata=\"https://mcp.zapier.com/.well-known/oauth-protected-resource/api/mcp/mcp\"` on 401 responses.","Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."]},{"id":"github","name":"GitHub","url":"https://api.githubcopilot.com/mcp","category":"Developer Tools","probedAt":"2026-12-30T14:52:21.777Z","durationMs":7467,"mcpStatus":401,"summary":{"pass":9,"warn":0,"fail":1},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://api.githubcopilot.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://api.githubcopilot.com/.well-known/oauth-protected-resource/mcp\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://api.githubcopilot.com/.well-known/oauth-protected-resource/mcp (resource=\"https://api.githubcopilot.com/mcp\", auth_servers=[\"https://github.com/login/oauth\"])."},{"id":"trailing_slash","status":"pass","title":"Trailing-Slash Tolerance","detail":"Both canonical and trailing-slash protected-resource URLs resolve cleanly."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://github.com/.well-known/oauth-authorization-server/login/oauth (issuer=\"https://github.com/login/oauth\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"fail","title":"Client Registration (DCR / CIMD)","detail":"Neither registration_endpoint (RFC 7591 DCR) nor CIMD is advertised. Claude Code, Codex CLI, and Cursor will fail automatic onboarding (common with Microsoft Entra ID & Slack)."},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"pass","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 200, Access-Control-Allow-Origin: *, Allow-Headers: *, Authorization."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Wrap this upstream behind an mcp-passport alias (https://github.com/henrymeihao/mcp-passport) with a static IdP preset (Entra ID / Slack / Generic OAuth2) to expose standards-compliant DCR to all MCP clients."]},{"id":"box","name":"Box","url":"https://mcp.box.com/","category":"Storage","probedAt":"2026-12-30T14:52:20.166Z","durationMs":4196,"mcpStatus":401,"summary":{"pass":8,"warn":0,"fail":1},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.box.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.box.com/.well-known/oauth-protected-resource\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.box.com/.well-known/oauth-protected-resource (resource=\"https://mcp.box.com\", auth_servers=[\"https://api.box.com\"])."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://api.box.com/.well-known/oauth-authorization-server (issuer=\"https://api.box.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"fail","title":"Client Registration (DCR / CIMD)","detail":"Neither registration_endpoint (RFC 7591 DCR) nor CIMD is advertised. Claude Code, Codex CLI, and Cursor will fail automatic onboarding (common with Microsoft Entra ID & Slack)."},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"pass","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 200, Access-Control-Allow-Origin: *, Allow-Headers: authorization, content-type, mcp-session-id, mcp-protocol-version."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Wrap this upstream behind an mcp-passport alias (https://github.com/henrymeihao/mcp-passport) with a static IdP preset (Entra ID / Slack / Generic OAuth2) to expose standards-compliant DCR to all MCP clients."]},{"id":"asana","name":"Asana","url":"https://mcp.asana.com/v2/mcp","category":"Project Management","probedAt":"2026-12-30T14:52:22.369Z","durationMs":5147,"mcpStatus":401,"summary":{"pass":7,"warn":2,"fail":1},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.asana.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.asana.com/.well-known/oauth-protected-resource/v2\"."},{"id":"rfc9728","status":"pass","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.asana.com/.well-known/oauth-protected-resource/v2 (resource=\"https://mcp.asana.com/v2/mcp\", auth_servers=[\"https://app.asana.com\"])."},{"id":"trailing_slash","status":"warn","title":"Trailing-Slash Sensitivity (Claude Code / Entra Trap)","detail":"https://mcp.asana.com/.well-known/oauth-protected-resource/v2/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://app.asana.com/.well-known/oauth-authorization-server (issuer=\"https://app.asana.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"fail","title":"Client Registration (DCR / CIMD)","detail":"Neither registration_endpoint (RFC 7591 DCR) nor CIMD is advertised. Claude Code, Codex CLI, and Cursor will fail automatic onboarding (common with Microsoft Entra ID & Slack)."},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"warn","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 401 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically).","Wrap this upstream behind an mcp-passport alias (https://github.com/henrymeihao/mcp-passport) with a static IdP preset (Entra ID / Slack / Generic OAuth2) to expose standards-compliant DCR to all MCP clients.","Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."]},{"id":"slack","name":"Slack","url":"https://mcp.slack.com/mcp","category":"Communication","probedAt":"2026-12-30T14:52:25.747Z","durationMs":5685,"mcpStatus":401,"summary":{"pass":6,"warn":3,"fail":1},"checks":[{"id":"https","status":"pass","title":"HTTPS Transport","detail":"Using HTTPS (https://mcp.slack.com)."},{"id":"www_authenticate","status":"pass","title":"401 WWW-Authenticate Challenge (RFC 9728 §5.1)","detail":"Returned 401 with resource_metadata=\"https://mcp.slack.com/.well-known/oauth-protected-resource\"."},{"id":"rfc9728","status":"warn","title":"Protected Resource Metadata (RFC 9728)","detail":"Found at https://mcp.slack.com/.well-known/oauth-protected-resource (resource=\"https://mcp.slack.com\", auth_servers=[\"https://mcp.slack.com\"])."},{"id":"trailing_slash","status":"warn","title":"Trailing-Slash Sensitivity (Claude Code / Entra Trap)","detail":"https://mcp.slack.com/.well-known/oauth-protected-resource/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."},{"id":"rfc8414","status":"pass","title":"Authorization Server Metadata (RFC 8414 / OIDC)","detail":"Found at https://mcp.slack.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.slack.com\")."},{"id":"pkce","status":"pass","title":"PKCE S256 Support (OAuth 2.1 Required)","detail":"code_challenge_methods_supported = [\"S256\"]."},{"id":"dcr_cimd","status":"fail","title":"Client Registration (DCR / CIMD)","detail":"Neither registration_endpoint (RFC 7591 DCR) nor CIMD is advertised. Claude Code, Codex CLI, and Cursor will fail automatic onboarding (common with Microsoft Entra ID & Slack)."},{"id":"refresh_token","status":"pass","title":"Refresh Token Grant Support","detail":"grant_types_supported includes refresh_token."},{"id":"cors","status":"warn","title":"CORS Preflight (Web MCP Clients)","detail":"OPTIONS HTTP 401 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."},{"id":"http_method_semantics","status":"pass","title":"Streamable-HTTP GET Probe (RFC 9110 / MCP)","detail":"GET returned HTTP 401 (auth required before opening standalone SSE stream)."}],"fixes":["Ensure RFC 9728 \"resource\" matches your exact MCP URL (\"https://mcp.slack.com/mcp\") without trailing-slash drift.","Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically).","Wrap this upstream behind an mcp-passport alias (https://github.com/henrymeihao/mcp-passport) with a static IdP preset (Entra ID / Slack / Generic OAuth2) to expose standards-compliant DCR to all MCP clients.","Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."]}]};
+    let activeFilter = 'all';
+    let searchTerm = '';
+    const expandedIds = new Set();
+
+    function esc(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function badge(status) {
+      if (status === 'pass') return '<span class="badge badge-pass">Pass</span>';
+      if (status === 'warn') return '<span class="badge badge-warn">Warn</span>';
+      if (status === 'fail') return '<span class="badge badge-fail">Fail</span>';
+      return '<span class="badge badge-na">&mdash;</span>';
+    }
+
+    function checkMap(server) {
+      const m = {};
+      for (const c of server.checks) m[c.id] = c;
+      return m;
+    }
+
+    function findingSummary(server) {
+      const issues = server.checks.filter(c => c.status !== 'pass');
+      if (!issues.length) return 'All checks passed cleanly';
+      return issues.slice(0, 3).map(c => {
+        if (c.id === 'dcr_cimd') return 'No DCR/CIMD';
+        if (c.id === 'trailing_slash') return 'Trailing / 404';
+        if (c.id === 'cors') return 'CORS gap';
+        if (c.id === 'http_method_semantics') return 'GET/405 Allow gap';
+        if (c.id === 'www_authenticate') return '401 challenge gap';
+        if (c.id === 'rfc9728') return 'RFC 9728 mismatch';
+        if (c.id === 'rfc8414') return 'RFC 8414 missing';
+        return c.title;
+      }).join(' · ');
+    }
+
+    function matchesFilter(server) {
+      const m = checkMap(server);
+      if (activeFilter === 'clean' && !(server.summary.fail === 0 && server.summary.warn === 0)) return false;
+      if (activeFilter === 'warn' && !(server.summary.fail === 0 && server.summary.warn > 0)) return false;
+      if (activeFilter === 'fail' && server.summary.fail === 0) return false;
+      if (activeFilter === 'no-dcr' && m.dcr_cimd?.status !== 'fail') return false;
+      if (activeFilter === 'slash' && m.trailing_slash?.status !== 'warn') return false;
+      if (activeFilter === 'cors' && m.cors?.status !== 'warn') return false;
+      if (searchTerm) {
+        const hay = (server.name + ' ' + server.url + ' ' + (server.category || '')).toLowerCase();
+        if (!hay.includes(searchTerm)) return false;
+      }
+      return true;
+    }
+
+    function renderChanges() {
+      const root = document.getElementById('changes-root');
+      if (!SNAPSHOT.changes || SNAPSHOT.changes.length === 0) {
+        root.innerHTML = '';
+        return;
+      }
+      const items = SNAPSHOT.changes
+        .map(ch => '<li><strong>' + esc(ch.name) + '</strong> (' + esc(ch.kind) + '): ' + esc(ch.summary) + '</li>')
+        .join('');
+      root.innerHTML = '<section class="changes-banner"><h2>What Changed Since Last Probe</h2><ul>' + items + '</ul></section>';
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('scorecard-body');
+      const rows = SNAPSHOT.servers.filter(matchesFilter);
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--subtle);padding:24px;">No matching servers.</td></tr>';
+        return;
+      }
+
+      const html = [];
+      rows.forEach((s, idx) => {
+        const m = checkMap(s);
+        const isOpen = expandedIds.has(s.id);
+        const scoreColor = s.summary.fail > 0 ? 'var(--fail-fg)' : s.summary.warn > 0 ? 'var(--warn-fg)' : 'var(--pass-fg)';
+        html.push(
+          '<tr class="data-row" tabindex="0" data-id="' + esc(s.id) + '" aria-expanded="' + isOpen + '">' +
+            '<td>' + (idx + 1) + '</td>' +
+            '<td><span class="platform-name">' + esc(s.name) + '</span><span class="platform-meta"><code>' + esc(s.url) + '</code></span></td>' +
+            '<td class="score-num" style="color:' + scoreColor + '">' + s.summary.pass + ' / ' + s.summary.warn + ' / ' + s.summary.fail + '</td>' +
+            '<td>' + badge(m.dcr_cimd?.status) + '</td>' +
+            '<td>' + badge(m.trailing_slash?.status) + '</td>' +
+            '<td>' + badge(m.cors?.status) + '</td>' +
+            '<td>' + badge(m.http_method_semantics?.status) + '</td>' +
+            '<td style="color:var(--muted);font-size:0.82rem;">' + esc(findingSummary(s)) + '</td>' +
+          '</tr>'
+        );
+
+        if (isOpen) {
+          const checkCards = s.checks.map(c =>
+            '<div class="check-item">' +
+              '<div class="check-head"><span>' + esc(c.title) + '</span>' + badge(c.status) + '</div>' +
+              '<div class="check-detail">' + esc(c.detail) + '</div>' +
+            '</div>'
+          ).join('');
+          const cmd = 'npx mcp-passport-cli ' + s.url;
+          html.push(
+            '<tr class="detail-row"><td colspan="8">' +
+              '<div class="checks-grid">' + checkCards + '</div>' +
+              '<div class="repro-bar">' +
+                '<span>Reproduce live: <code>' + esc(cmd) + '</code></span>' +
+                '<button type="button" class="copy-btn" data-copy="' + esc(cmd) + '">Copy CLI Command</button>' +
+              '</div>' +
+            '</td></tr>'
+          );
+        }
+      });
+
+      tbody.innerHTML = html.join('');
+    }
+
+    document.querySelectorAll('.pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.filter;
+        document.querySelectorAll('.pill').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        renderTable();
+      });
+    });
+
+    document.getElementById('search-input').addEventListener('input', e => {
+      searchTerm = e.target.value.trim().toLowerCase();
+      renderTable();
+    });
+
+    document.getElementById('scorecard-body').addEventListener('click', async e => {
+      const copyBtn = e.target.closest('.copy-btn');
+      if (copyBtn) {
+        e.stopPropagation();
+        try {
+          await navigator.clipboard.writeText(copyBtn.dataset.copy);
+          copyBtn.textContent = 'Copied!';
+          setTimeout(() => { copyBtn.textContent = 'Copy CLI Command'; }, 1400);
+        } catch {}
+        return;
+      }
+      const row = e.target.closest('tr.data-row');
+      if (!row) return;
+      const id = row.dataset.id;
+      if (expandedIds.has(id)) expandedIds.delete(id);
+      else expandedIds.add(id);
+      renderTable();
+    });
+
+    document.getElementById('scorecard-body').addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const row = e.target.closest('tr.data-row');
+      if (!row) return;
+      e.preventDefault();
+      const id = row.dataset.id;
+      if (expandedIds.has(id)) expandedIds.delete(id);
+      else expandedIds.add(id);
+      renderTable();
+      const next = document.querySelector('tr.data-row[data-id="' + CSS.escape(id) + '"]');
+      if (next) next.focus();
+    });
+
+    renderChanges();
+    renderTable();
+  </script>
+</body>
+</html>

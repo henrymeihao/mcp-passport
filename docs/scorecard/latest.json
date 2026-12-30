@@ -1,0 +1,1610 @@
+{
+  "generatedAt": "2026-12-30T14:52:25.748Z",
+  "cliVersion": "0.2.0",
+  "summary": {
+    "total": 20,
+    "clean": 4,
+    "withWarnings": 12,
+    "withFailures": 4,
+    "metrics": {
+      "dcrCimd": {
+        "applicable": 20,
+        "pass": 16,
+        "warn": 0,
+        "fail": 4
+      },
+      "trailingSlash": {
+        "applicable": 17,
+        "pass": 10,
+        "warn": 7,
+        "fail": 0
+      },
+      "cors": {
+        "applicable": 20,
+        "pass": 10,
+        "warn": 10,
+        "fail": 0
+      },
+      "httpMethodSemantics": {
+        "applicable": 20,
+        "pass": 19,
+        "warn": 1,
+        "fail": 0
+      }
+    }
+  },
+  "changes": [],
+  "history": [
+    {
+      "date": "2026-12-30",
+      "total": 20,
+      "clean": 4,
+      "withWarnings": 12,
+      "withFailures": 4
+    }
+  ],
+  "servers": [
+    {
+      "id": "linear",
+      "name": "Linear",
+      "url": "https://mcp.linear.app/mcp",
+      "category": "Issue Tracking",
+      "probedAt": "2026-12-30T14:52:04.604Z",
+      "durationMs": 2316,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 10,
+        "warn": 0,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.linear.app)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.linear.app/.well-known/oauth-protected-resource/mcp\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.linear.app/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.linear.app/mcp\", auth_servers=[\"https://mcp.linear.app\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "pass",
+          "title": "Trailing-Slash Tolerance",
+          "detail": "Both canonical and trailing-slash protected-resource URLs resolve cleanly."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://mcp.linear.app/.well-known/oauth-authorization-server (issuer=\"https://mcp.linear.app\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://mcp.linear.app/register · CIMD: supported"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "pass",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 204, Access-Control-Allow-Origin: https://claude.ai, Allow-Headers: Authorization, *, Expose-Headers: WWW-Authenticate, Retry-After."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": []
+    },
+    {
+      "id": "atlassian",
+      "name": "Atlassian (v2)",
+      "url": "https://mcp.atlassian.com/v2/mcp",
+      "category": "Productivity",
+      "probedAt": "2026-12-30T14:52:04.371Z",
+      "durationMs": 2064,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 10,
+        "warn": 0,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.atlassian.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.atlassian.com/.well-known/oauth-protected-resource/v2/mcp\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.atlassian.com/.well-known/oauth-protected-resource/v2/mcp (resource=\"https://mcp.atlassian.com/v2/mcp\", auth_servers=[\"https://auth.atlassian.com/VCeDsk8ZHncYF1g234fKtc4lNipbBhu3\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "pass",
+          "title": "Trailing-Slash Tolerance",
+          "detail": "Both canonical and trailing-slash protected-resource URLs resolve cleanly."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://auth.atlassian.com/.well-known/oauth-authorization-server/VCeDsk8ZHncYF1g234fKtc4lNipbBhu3 (issuer=\"https://auth.atlassian.com/VCeDsk8ZHncYF1g234fKtc4lNipbBhu3\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://auth.atlassian.com/VCeDsk8ZHncYF1g234fKtc4lNipbBhu3/dcr/register · CIMD: supported"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "pass",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 204, Access-Control-Allow-Origin: *, Allow-Headers: *."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": []
+    },
+    {
+      "id": "square",
+      "name": "Square",
+      "url": "https://mcp.squareup.com/mcp",
+      "category": "Payments",
+      "probedAt": "2026-12-30T14:52:07.253Z",
+      "durationMs": 4945,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 10,
+        "warn": 0,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.squareup.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.squareup.com/.well-known/oauth-protected-resource/mcp\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.squareup.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.squareup.com/mcp\", auth_servers=[\"https://mcp.squareup.com\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "pass",
+          "title": "Trailing-Slash Tolerance",
+          "detail": "Both canonical and trailing-slash protected-resource URLs resolve cleanly."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://mcp.squareup.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.squareup.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://mcp.squareup.com/register"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "pass",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 204, Access-Control-Allow-Origin: https://claude.ai, Allow-Headers: Authorization, *, Expose-Headers: WWW-Authenticate, Retry-After."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": []
+    },
+    {
+      "id": "canva",
+      "name": "Canva",
+      "url": "https://mcp.canva.com/mcp",
+      "category": "Design",
+      "probedAt": "2026-12-30T14:52:07.688Z",
+      "durationMs": 3316,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 10,
+        "warn": 0,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.canva.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.canva.com/.well-known/oauth-protected-resource/mcp\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.canva.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.canva.com/mcp\", auth_servers=[\"https://mcp.canva.com\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "pass",
+          "title": "Trailing-Slash Tolerance",
+          "detail": "Both canonical and trailing-slash protected-resource URLs resolve cleanly."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://mcp.canva.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.canva.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"plain\",\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://mcp.canva.com/register · CIMD: supported"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "pass",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 204, Access-Control-Allow-Origin: https://claude.ai, Allow-Headers: Authorization, *."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": []
+    },
+    {
+      "id": "figma",
+      "name": "Figma",
+      "url": "https://mcp.figma.com/mcp",
+      "category": "Design",
+      "probedAt": "2026-12-30T14:52:05.286Z",
+      "durationMs": 2978,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 9,
+        "warn": 1,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.figma.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.figma.com/.well-known/oauth-protected-resource\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.figma.com/.well-known/oauth-protected-resource (resource=\"https://mcp.figma.com/mcp\", auth_servers=[\"https://api.figma.com\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "pass",
+          "title": "Trailing-Slash Tolerance",
+          "detail": "Both canonical and trailing-slash protected-resource URLs resolve cleanly."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://api.figma.com/.well-known/oauth-authorization-server (issuer=\"https://api.figma.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://api.figma.com/v1/oauth/mcp/register"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "pass",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 200, Access-Control-Allow-Origin: *, Allow-Headers: Content-Type,X-Figma-Token,Authorization,mcp-protocol-version, Expose-Headers: Retry-After, X-Figma-Plan-Tier, X-Figma-Rate-Limit-Type, X-Figma-Upgrade-Link, WWW-Authenticate."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "warn",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 405 without an RFC 9110 Allow header advertising POST."
+        }
+      ],
+      "fixes": [
+        "Include `Allow: POST, OPTIONS` on HTTP 405 responses to GET SSE probes (RFC 9110 §15.5.6)."
+      ]
+    },
+    {
+      "id": "notion",
+      "name": "Notion",
+      "url": "https://mcp.notion.com/mcp",
+      "category": "Knowledge Base",
+      "probedAt": "2026-12-30T14:52:07.798Z",
+      "durationMs": 3194,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 9,
+        "warn": 1,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.notion.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.notion.com/.well-known/oauth-protected-resource/mcp\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.notion.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.notion.com/mcp\", auth_servers=[\"https://mcp.notion.com\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "warn",
+          "title": "Trailing-Slash Sensitivity (Claude Code / Entra Trap)",
+          "detail": "https://mcp.notion.com/.well-known/oauth-protected-resource/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://mcp.notion.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.notion.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://mcp.notion.com/register · CIMD: supported"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "pass",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 204, Access-Control-Allow-Origin: https://claude.ai, Allow-Headers: Authorization, *, Expose-Headers: WWW-Authenticate, Retry-After."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically)."
+      ]
+    },
+    {
+      "id": "paypal",
+      "name": "PayPal",
+      "url": "https://mcp.paypal.com/mcp",
+      "category": "Payments",
+      "probedAt": "2026-12-30T14:52:09.736Z",
+      "durationMs": 2483,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 9,
+        "warn": 1,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.paypal.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.paypal.com/.well-known/oauth-protected-resource/mcp\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.paypal.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.paypal.com/mcp\", auth_servers=[\"https://mcp.paypal.com\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "warn",
+          "title": "Trailing-Slash Sensitivity (Claude Code / Entra Trap)",
+          "detail": "https://mcp.paypal.com/.well-known/oauth-protected-resource/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://mcp.paypal.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.paypal.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://mcp.paypal.com/register · CIMD: supported"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "pass",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 204, Access-Control-Allow-Origin: https://claude.ai, Allow-Headers: Authorization, *, Expose-Headers: WWW-Authenticate, Retry-After."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically)."
+      ]
+    },
+    {
+      "id": "intercom",
+      "name": "Intercom",
+      "url": "https://mcp.intercom.com/mcp",
+      "category": "Customer Support",
+      "probedAt": "2026-12-30T14:52:10.583Z",
+      "durationMs": 2918,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 9,
+        "warn": 1,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.intercom.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.intercom.com/.well-known/oauth-protected-resource/mcp\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.intercom.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.intercom.com/mcp\", auth_servers=[\"https://mcp.intercom.com\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "warn",
+          "title": "Trailing-Slash Sensitivity (Claude Code / Entra Trap)",
+          "detail": "https://mcp.intercom.com/.well-known/oauth-protected-resource/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://mcp.intercom.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.intercom.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://mcp.intercom.com/register"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "pass",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 204, Access-Control-Allow-Origin: https://claude.ai, Allow-Headers: Authorization, *."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically)."
+      ]
+    },
+    {
+      "id": "sentry",
+      "name": "Sentry",
+      "url": "https://mcp.sentry.dev/mcp",
+      "category": "Observability",
+      "probedAt": "2026-12-30T14:52:11.857Z",
+      "durationMs": 4169,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 9,
+        "warn": 1,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.sentry.dev)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.sentry.dev/.well-known/oauth-protected-resource/mcp\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.sentry.dev/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.sentry.dev/mcp\", auth_servers=[\"https://mcp.sentry.dev\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "pass",
+          "title": "Trailing-Slash Tolerance",
+          "detail": "Both canonical and trailing-slash protected-resource URLs resolve cleanly."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://mcp.sentry.dev/.well-known/oauth-authorization-server (issuer=\"https://mcp.sentry.dev\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://mcp.sentry.dev/oauth/register · CIMD: supported"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "warn",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 204 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."
+      ]
+    },
+    {
+      "id": "neon",
+      "name": "Neon",
+      "url": "https://mcp.neon.tech/mcp",
+      "category": "Database",
+      "probedAt": "2026-12-30T14:52:13.952Z",
+      "durationMs": 6154,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 9,
+        "warn": 1,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.neon.tech)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.neon.tech/.well-known/oauth-protected-resource/mcp\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.neon.tech/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.neon.tech/mcp\", auth_servers=[\"https://mcp.neon.tech\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "pass",
+          "title": "Trailing-Slash Tolerance",
+          "detail": "Both canonical and trailing-slash protected-resource URLs resolve cleanly."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://mcp.neon.tech/.well-known/oauth-authorization-server (issuer=\"https://mcp.neon.tech\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://mcp.neon.tech/api/register · CIMD: supported"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "warn",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 204 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."
+      ]
+    },
+    {
+      "id": "posthog",
+      "name": "PostHog",
+      "url": "https://mcp.posthog.com/mcp",
+      "category": "Analytics",
+      "probedAt": "2026-12-30T14:52:15.970Z",
+      "durationMs": 6233,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 9,
+        "warn": 1,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.posthog.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.posthog.com/.well-known/oauth-protected-resource/mcp\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.posthog.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.posthog.com/mcp\", auth_servers=[\"https://oauth.posthog.com\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "pass",
+          "title": "Trailing-Slash Tolerance",
+          "detail": "Both canonical and trailing-slash protected-resource URLs resolve cleanly."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://oauth.posthog.com/.well-known/oauth-authorization-server (issuer=\"https://oauth.posthog.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://oauth.posthog.com/oauth/register/ · CIMD: supported"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "warn",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 401 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."
+      ]
+    },
+    {
+      "id": "stripe",
+      "name": "Stripe",
+      "url": "https://mcp.stripe.com",
+      "category": "Payments",
+      "probedAt": "2026-12-30T14:52:14.293Z",
+      "durationMs": 3710,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 8,
+        "warn": 1,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.stripe.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.stripe.com/.well-known/oauth-protected-resource\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.stripe.com/.well-known/oauth-protected-resource (resource=\"https://mcp.stripe.com\", auth_servers=[\"https://access.stripe.com/mcp\"])."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://access.stripe.com/.well-known/oauth-authorization-server/mcp (issuer=\"https://access.stripe.com/mcp\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://access.stripe.com/mcp/oauth2/register"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "warn",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 204 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."
+      ]
+    },
+    {
+      "id": "vercel",
+      "name": "Vercel",
+      "url": "https://mcp.vercel.com",
+      "category": "Cloud / Infra",
+      "probedAt": "2026-12-30T14:52:14.310Z",
+      "durationMs": 2453,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 8,
+        "warn": 1,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.vercel.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.vercel.com/.well-known/oauth-protected-resource\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.vercel.com/.well-known/oauth-protected-resource (resource=\"https://mcp.vercel.com/\", auth_servers=[\"https://vercel.com\"])."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://vercel.com/.well-known/oauth-authorization-server (issuer=\"https://vercel.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://api.vercel.com/login/oauth/register · CIMD: supported"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "warn",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 204 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."
+      ]
+    },
+    {
+      "id": "cloudflare-bindings",
+      "name": "Cloudflare Bindings",
+      "url": "https://bindings.mcp.cloudflare.com/mcp",
+      "category": "Cloud / Infra",
+      "probedAt": "2026-12-30T14:52:07.665Z",
+      "durationMs": 2379,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 8,
+        "warn": 2,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://bindings.mcp.cloudflare.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://bindings.mcp.cloudflare.com/.well-known/oauth-protected-resource/mcp\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://bindings.mcp.cloudflare.com/.well-known/oauth-protected-resource/mcp (resource=\"https://bindings.mcp.cloudflare.com/mcp\", auth_servers=[\"https://bindings.mcp.cloudflare.com\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "warn",
+          "title": "Trailing-Slash Sensitivity (Claude Code / Entra Trap)",
+          "detail": "https://bindings.mcp.cloudflare.com/.well-known/oauth-protected-resource/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://bindings.mcp.cloudflare.com/.well-known/oauth-authorization-server (issuer=\"https://bindings.mcp.cloudflare.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://bindings.mcp.cloudflare.com/register"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "warn",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS returned HTTP 403 (even with ACAO=*); browsers reject non-2xx CORS preflights."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically).",
+        "Return HTTP 204 for CORS OPTIONS preflight requests before authentication checks."
+      ]
+    },
+    {
+      "id": "supabase",
+      "name": "Supabase",
+      "url": "https://mcp.supabase.com/mcp",
+      "category": "Database",
+      "probedAt": "2026-12-30T14:52:17.222Z",
+      "durationMs": 3270,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 8,
+        "warn": 2,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.supabase.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.supabase.com/.well-known/oauth-protected-resource/mcp\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.supabase.com/.well-known/oauth-protected-resource/mcp (resource=\"https://mcp.supabase.com/mcp\", auth_servers=[\"https://api.supabase.com\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "warn",
+          "title": "Trailing-Slash Sensitivity (Claude Code / Entra Trap)",
+          "detail": "https://mcp.supabase.com/.well-known/oauth-protected-resource/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://api.supabase.com/.well-known/oauth-authorization-server (issuer=\"https://api.supabase.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\",\"plain\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://api.supabase.com/platform/oauth/apps/register"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "warn",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 204 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically).",
+        "Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."
+      ]
+    },
+    {
+      "id": "zapier",
+      "name": "Zapier",
+      "url": "https://mcp.zapier.com/api/mcp/mcp",
+      "category": "Automation",
+      "probedAt": "2026-12-30T14:52:20.062Z",
+      "durationMs": 5769,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 8,
+        "warn": 2,
+        "fail": 0
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.zapier.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "warn",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 (Bearer realm=\"Zapier MCP\", error=\"invalid_token\"), but missing resource_metadata=\"...\" parameter."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.zapier.com/.well-known/oauth-protected-resource/api/mcp/mcp (resource=\"https://mcp.zapier.com/api/mcp/mcp\", auth_servers=[\"https://mcp.zapier.com\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "pass",
+          "title": "Trailing-Slash Tolerance",
+          "detail": "Both canonical and trailing-slash protected-resource URLs resolve cleanly."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://mcp.zapier.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.zapier.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "pass",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "DCR: https://mcp.zapier.com/api/v1/oauth/register"
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "warn",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 204 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Return `WWW-Authenticate: Bearer realm=\"OAuth\", resource_metadata=\"https://mcp.zapier.com/.well-known/oauth-protected-resource/api/mcp/mcp\"` on 401 responses.",
+        "Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."
+      ]
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "url": "https://api.githubcopilot.com/mcp",
+      "category": "Developer Tools",
+      "probedAt": "2026-12-30T14:52:21.777Z",
+      "durationMs": 7467,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 9,
+        "warn": 0,
+        "fail": 1
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://api.githubcopilot.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://api.githubcopilot.com/.well-known/oauth-protected-resource/mcp\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://api.githubcopilot.com/.well-known/oauth-protected-resource/mcp (resource=\"https://api.githubcopilot.com/mcp\", auth_servers=[\"https://github.com/login/oauth\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "pass",
+          "title": "Trailing-Slash Tolerance",
+          "detail": "Both canonical and trailing-slash protected-resource URLs resolve cleanly."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://github.com/.well-known/oauth-authorization-server/login/oauth (issuer=\"https://github.com/login/oauth\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "fail",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "Neither registration_endpoint (RFC 7591 DCR) nor CIMD is advertised. Claude Code, Codex CLI, and Cursor will fail automatic onboarding (common with Microsoft Entra ID & Slack)."
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "pass",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 200, Access-Control-Allow-Origin: *, Allow-Headers: *, Authorization."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Wrap this upstream behind an mcp-passport alias (https://github.com/henrymeihao/mcp-passport) with a static IdP preset (Entra ID / Slack / Generic OAuth2) to expose standards-compliant DCR to all MCP clients."
+      ]
+    },
+    {
+      "id": "box",
+      "name": "Box",
+      "url": "https://mcp.box.com/",
+      "category": "Storage",
+      "probedAt": "2026-12-30T14:52:20.166Z",
+      "durationMs": 4196,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 8,
+        "warn": 0,
+        "fail": 1
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.box.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.box.com/.well-known/oauth-protected-resource\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.box.com/.well-known/oauth-protected-resource (resource=\"https://mcp.box.com\", auth_servers=[\"https://api.box.com\"])."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://api.box.com/.well-known/oauth-authorization-server (issuer=\"https://api.box.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "fail",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "Neither registration_endpoint (RFC 7591 DCR) nor CIMD is advertised. Claude Code, Codex CLI, and Cursor will fail automatic onboarding (common with Microsoft Entra ID & Slack)."
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "pass",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 200, Access-Control-Allow-Origin: *, Allow-Headers: authorization, content-type, mcp-session-id, mcp-protocol-version."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Wrap this upstream behind an mcp-passport alias (https://github.com/henrymeihao/mcp-passport) with a static IdP preset (Entra ID / Slack / Generic OAuth2) to expose standards-compliant DCR to all MCP clients."
+      ]
+    },
+    {
+      "id": "asana",
+      "name": "Asana",
+      "url": "https://mcp.asana.com/v2/mcp",
+      "category": "Project Management",
+      "probedAt": "2026-12-30T14:52:22.369Z",
+      "durationMs": 5147,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 7,
+        "warn": 2,
+        "fail": 1
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.asana.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.asana.com/.well-known/oauth-protected-resource/v2\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "pass",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.asana.com/.well-known/oauth-protected-resource/v2 (resource=\"https://mcp.asana.com/v2/mcp\", auth_servers=[\"https://app.asana.com\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "warn",
+          "title": "Trailing-Slash Sensitivity (Claude Code / Entra Trap)",
+          "detail": "https://mcp.asana.com/.well-known/oauth-protected-resource/v2/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://app.asana.com/.well-known/oauth-authorization-server (issuer=\"https://app.asana.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "fail",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "Neither registration_endpoint (RFC 7591 DCR) nor CIMD is advertised. Claude Code, Codex CLI, and Cursor will fail automatic onboarding (common with Microsoft Entra ID & Slack)."
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "warn",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 401 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically).",
+        "Wrap this upstream behind an mcp-passport alias (https://github.com/henrymeihao/mcp-passport) with a static IdP preset (Entra ID / Slack / Generic OAuth2) to expose standards-compliant DCR to all MCP clients.",
+        "Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."
+      ]
+    },
+    {
+      "id": "slack",
+      "name": "Slack",
+      "url": "https://mcp.slack.com/mcp",
+      "category": "Communication",
+      "probedAt": "2026-12-30T14:52:25.747Z",
+      "durationMs": 5685,
+      "mcpStatus": 401,
+      "summary": {
+        "pass": 6,
+        "warn": 3,
+        "fail": 1
+      },
+      "checks": [
+        {
+          "id": "https",
+          "status": "pass",
+          "title": "HTTPS Transport",
+          "detail": "Using HTTPS (https://mcp.slack.com)."
+        },
+        {
+          "id": "www_authenticate",
+          "status": "pass",
+          "title": "401 WWW-Authenticate Challenge (RFC 9728 §5.1)",
+          "detail": "Returned 401 with resource_metadata=\"https://mcp.slack.com/.well-known/oauth-protected-resource\"."
+        },
+        {
+          "id": "rfc9728",
+          "status": "warn",
+          "title": "Protected Resource Metadata (RFC 9728)",
+          "detail": "Found at https://mcp.slack.com/.well-known/oauth-protected-resource (resource=\"https://mcp.slack.com\", auth_servers=[\"https://mcp.slack.com\"])."
+        },
+        {
+          "id": "trailing_slash",
+          "status": "warn",
+          "title": "Trailing-Slash Sensitivity (Claude Code / Entra Trap)",
+          "detail": "https://mcp.slack.com/.well-known/oauth-protected-resource/mcp/ returned HTTP 404. Clients that append \"/\" to resource URLs may fail auth."
+        },
+        {
+          "id": "rfc8414",
+          "status": "pass",
+          "title": "Authorization Server Metadata (RFC 8414 / OIDC)",
+          "detail": "Found at https://mcp.slack.com/.well-known/oauth-authorization-server (issuer=\"https://mcp.slack.com\")."
+        },
+        {
+          "id": "pkce",
+          "status": "pass",
+          "title": "PKCE S256 Support (OAuth 2.1 Required)",
+          "detail": "code_challenge_methods_supported = [\"S256\"]."
+        },
+        {
+          "id": "dcr_cimd",
+          "status": "fail",
+          "title": "Client Registration (DCR / CIMD)",
+          "detail": "Neither registration_endpoint (RFC 7591 DCR) nor CIMD is advertised. Claude Code, Codex CLI, and Cursor will fail automatic onboarding (common with Microsoft Entra ID & Slack)."
+        },
+        {
+          "id": "refresh_token",
+          "status": "pass",
+          "title": "Refresh Token Grant Support",
+          "detail": "grant_types_supported includes refresh_token."
+        },
+        {
+          "id": "cors",
+          "status": "warn",
+          "title": "CORS Preflight (Web MCP Clients)",
+          "detail": "OPTIONS HTTP 401 without Access-Control-Allow-Origin for https://claude.ai (browser-based MCP clients may be blocked)."
+        },
+        {
+          "id": "http_method_semantics",
+          "status": "pass",
+          "title": "Streamable-HTTP GET Probe (RFC 9110 / MCP)",
+          "detail": "GET returned HTTP 401 (auth required before opening standalone SSE stream)."
+        }
+      ],
+      "fixes": [
+        "Ensure RFC 9728 \"resource\" matches your exact MCP URL (\"https://mcp.slack.com/mcp\") without trailing-slash drift.",
+        "Strip/normalize trailing slashes on RFC 8707 resource indicators (mcp-passport handles this automatically).",
+        "Wrap this upstream behind an mcp-passport alias (https://github.com/henrymeihao/mcp-passport) with a static IdP preset (Entra ID / Slack / Generic OAuth2) to expose standards-compliant DCR to all MCP clients.",
+        "Allow Origin headers for https://claude.ai and expose Mcp-Session-Id & WWW-Authenticate via Access-Control-Expose-Headers."
+      ]
+    }
+  ]
+}
