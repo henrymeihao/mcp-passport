@@ -81,6 +81,7 @@ You can also run OAuth Doctor interactively from the **OAuth Doctor** tab inside
 | **Enterprise DCR walls** (`codex#17265`) | Microsoft Entra ID & Slack reject Dynamic Client Registration; trailing slashes trigger `AADSTS9010010` | Speaks standard MCP OAuth 2.1 + DCR + PKCE downstream, bridges to static IdP apps upstream, and normalizes RFC 8707 `resource` indicators |
 | **Daily disconnects** (`claude-code#65036`) | Clients drop sessions every 24h when refresh fails | Stores encrypted upstream `refresh_token` in KV, proactively warms via 30-min Cron, and auto-refreshes on `401` |
 | **All-or-nothing permissions** | Scary to give AI write access to work email or prod Slack | Per-alias **Read-Only Guardrail** + `allowTools`/`denyTools` globs enforced fail-closed on both `tools/list` and `tools/call` |
+| **MCP Context Tax (tool bloat)** | Loading 30–100+ tool schemas upfront burns 10k–40k tokens before the user types a word | Per-alias **Progressive Disclosure** (`pinnedTools` + `discover_tools` / `invoke_tool`) and **Unified Multi-Alias Hub Bundles** (`/bundle/<slug>/mcp`) with strict per-alias token & policy isolation |
 
 ---
 
@@ -90,14 +91,30 @@ You can also run OAuth Doctor interactively from the **OAuth Doctor** tab inside
 Claude Code ──┐                                        ┌── /a/work-notion/mcp ──▶ Upstream Notion MCP (Work token)
 Codex CLI   ──┼── Standard MCP OAuth 2.1 + DCR + PKCE ─┤
 Cursor      ──┤   (RFC 9728 / RFC 8414 / RFC 8707)     ├── /a/personal-notion/mcp ▶ Upstream Notion MCP (Personal, Read-Only)
-claude.ai   ──┘                                        └── /a/corp-slack/mcp ───▶ Upstream Slack MCP (Static OAuth v2 bridge)
+claude.ai   ──┘                                        ├── /a/corp-slack/mcp ───▶ Upstream Slack MCP (Static OAuth v2 bridge)
+                                                       └── /bundle/personal/mcp ─▶ Unified Progressive Hub (ocb + mail + sms)
                           │
               [ Cloudflare Worker: MCP Passport ]
-              • OAuthAuthorizationServer + per-alias OAuthResourceServer
+              • OAuthAuthorizationServer + per-alias / per-bundle OAuthResourceServer
               • AES-256-GCM encrypted upstream token vault (AAD-bound per alias)
               • Single-flight rotating refresh_token renewal + 30m Cron warmer
+              • Progressive Disclosure (`pinnedTools` + `discover_tools` / `invoke_tool`)
               • JSON-RPC & SSE tool/prompt prefixing + fail-closed policy filter
 ```
+
+---
+
+## Progressive Disclosure & Unified Hub Bundles
+
+1. **Per-Alias Progressive Disclosure (`disclosure.mode = "progressive"`)**:
+   - Default remains `passthrough` (zero change for clients that already lazy-load MCP tools natively).
+   - When enabled on large toolsets (such as Notion, GitHub, or Obsidian Context Bridge), `tools/list` exposes only your configured `pinnedTools` plus two lightweight meta-tools (`<prefix>discover_tools` and `<prefix>invoke_tool`).
+   - Policy filtering (`readOnly`, `allowTools`, `denyTools`) stays **fail-closed**: blocked tools never appear in `discover_tools` and are rejected (`-32003`) on `invoke_tool`.
+2. **Unified Multi-Alias Hub Bundles (`/bundle/<slug>/mcp`)**:
+   - Group multiple aliases (for example `ocb`, `qq-mail`, and `sms`) behind one single OAuth 2.1 endpoint (`/bundle/personal/mcp`) with its own RFC 9728 metadata and RFC 8707 audience isolation.
+   - Member aliases still keep completely isolated upstream OAuth tokens and per-alias read-only/allow/deny guardrails.
+3. **Context Tax / Tool Footprint Audit (`mcp-passport-cli`)**:
+   - Pass `--bearer "$TOKEN"` (or `MCP_PASSPORT_BEARER`) or probe any public MCP server to audit total tool count, schema & instructions bytes, estimated upfront tokens, `annotations.readOnlyHint` coverage, and heaviest tools.
 
 ---
 

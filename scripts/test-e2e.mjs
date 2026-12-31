@@ -251,7 +251,7 @@ function getSetCookies(headers) {
       : [];
 }
 
-async function authorizeDownstreamClient(mf, origin, clientName, redirectUri, aliasSlug) {
+async function authorizeDownstreamClient(mf, origin, clientName, redirectUri, targetSlug, targetKind = 'alias') {
   // 1. Dynamic Client Registration (RFC 7591)
   const regRes = await mf.dispatchFetch(`${origin}/oauth/register`, {
     method: 'POST',
@@ -269,19 +269,19 @@ async function authorizeDownstreamClient(mf, origin, clientName, redirectUri, al
 
   // 2. Authorization Request with PKCE S256 + RFC 8707 resource indicator
   const pkce = await createPkcePair();
-  const resource = `${origin}/a/${aliasSlug}/mcp`;
+  const resource = targetKind === 'bundle' ? `${origin}/bundle/${targetSlug}/mcp` : `${origin}/a/${targetSlug}/mcp`;
   const authUrl = new URL(`${origin}/authorize`);
   authUrl.searchParams.set('response_type', 'code');
   authUrl.searchParams.set('client_id', client.client_id);
   authUrl.searchParams.set('redirect_uri', redirectUri);
   authUrl.searchParams.set('scope', 'mcp:alias');
-  authUrl.searchParams.set('state', `st_${clientName}_${aliasSlug}`);
+  authUrl.searchParams.set('state', `st_${clientName}_${targetKind}_${targetSlug}`);
   authUrl.searchParams.set('code_challenge', pkce.challenge);
   authUrl.searchParams.set('code_challenge_method', 'S256');
   authUrl.searchParams.set('resource', resource);
 
   const consentGet = await mf.dispatchFetch(authUrl.toString());
-  assert.equal(consentGet.status, 200, `Consent GET failed for ${aliasSlug}`);
+  assert.equal(consentGet.status, 200, `Consent GET failed for ${targetKind}:${targetSlug}`);
   const consentHtml = await consentGet.text();
   const handleMatch = consentHtml.match(/name="handle" value="([^"]+)"/);
   assert.ok(handleMatch, 'Consent form must include hidden handle');
@@ -298,11 +298,12 @@ async function authorizeDownstreamClient(mf, origin, clientName, redirectUri, al
     },
     body: new URLSearchParams({
       handle: handleMatch[1],
+      ...(targetKind === 'bundle' ? { bundle_slug: targetSlug } : { alias_slug: targetSlug }),
       owner_secret: OWNER_SECRET,
       decision: 'approve',
     }).toString(),
   });
-  assert.equal(consentPost.status, 302, `Consent POST failed for ${aliasSlug}`);
+  assert.equal(consentPost.status, 302, `Consent POST failed for ${targetKind}:${targetSlug}`);
   const loc = new URL(consentPost.headers.get('location'));
   const code = loc.searchParams.get('code');
   assert.ok(code, 'Redirect must contain authorization code');
@@ -628,8 +629,160 @@ try {
   assert.equal(doctorReport.summary.fail, 0, JSON.stringify(doctorReport, null, 2));
   assert.equal(doctorReport.summary.warn, 0, JSON.stringify(doctorReport, null, 2));
 
+  // 12. Per-Alias Progressive Disclosure Mode E2E: update work-mail to progressive with 1 pinned tool
+  await createAlias({
+    slug: 'work-mail',
+    label: 'Work Mail',
+    upstreamUrl: `${upstream.origin}/mcp`,
+    authMode: 'oauth_preset',
+    providerPreset: 'generic_oauth2',
+    authorizeUrl: `${upstream.origin}/idp/authorize`,
+    tokenUrl: `${upstream.origin}/idp/token`,
+    clientId: 'static-app-id',
+    policy: { readOnly: false },
+    disclosure: { mode: 'progressive', pinnedTools: ['list_messages'] },
+  });
+
+  const progListRes = await mf.dispatchFetch(`${origin}/a/work-mail/mcp`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${claudeWork.access_token}`,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 30, method: 'tools/list' }),
+  });
+  const progList = await progListRes.json();
+  assert.deepEqual(
+    progList.result.tools.map(t => t.name),
+    ['work_mail_list_messages', 'work_mail_discover_tools', 'work_mail_invoke_tool']
+  );
+
+  const progDiscRes = await mf.dispatchFetch(`${origin}/a/work-mail/mcp`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${claudeWork.access_token}`,
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 31,
+      method: 'tools/call',
+      params: { name: 'work_mail_discover_tools', arguments: { query: 'send', detail: 'schema' } },
+    }),
+  });
+  const progDisc = JSON.parse((await progDiscRes.json()).result.content[0].text);
+  assert.equal(progDisc.tools[0].name, 'work_mail_send_email');
+
+  const progInvokeRes = await mf.dispatchFetch(`${origin}/a/work-mail/mcp`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${claudeWork.access_token}`,
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 32,
+      method: 'tools/call',
+      params: { name: 'work_mail_invoke_tool', arguments: { name: 'work_mail_send_email', arguments: {} } },
+    }),
+  });
+  const progInvoke = await progInvokeRes.json();
+  assert.ok(progInvoke.result.content[0].text.includes('Executed send_email as work@acme.com'));
+
+  // 13. Multi-Alias Unified Hub Bundle (/bundle/unified/mcp) E2E
+  const createBundleRes = await mf.dispatchFetch(`${origin}/admin/api/bundles`, {
+    method: 'POST',
+    headers: { Origin: origin, Cookie: adminCookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      slug: 'unified',
+      label: 'Unified Mail Hub',
+      aliases: ['work-mail', 'personal-mail'],
+      disclosure: { mode: 'progressive', pinnedTools: ['work_mail_list_messages'] },
+    }),
+  });
+  assert.equal(createBundleRes.status, 201, `Create bundle failed: ${await createBundleRes.clone().text()}`);
+
+  // RFC 9728 metadata (including trailing-slash tolerance)
+  const prmBundle = await mf.dispatchFetch(`${origin}/.well-known/oauth-protected-resource/bundle/unified/mcp`);
+  assert.equal(prmBundle.status, 200);
+  assert.equal((await prmBundle.json()).resource, `${origin}/bundle/unified/mcp`);
+  const prmBundleSlash = await mf.dispatchFetch(`${origin}/.well-known/oauth-protected-resource/bundle/unified/mcp/`);
+  assert.equal(prmBundleSlash.status, 200);
+
+  // Authorize downstream client specifically to /bundle/unified/mcp
+  const hubClient = await authorizeDownstreamClient(
+    mf,
+    origin,
+    'Claude Code Hub',
+    'http://127.0.0.1:41999/callback',
+    'unified',
+    'bundle'
+  );
+
+  // Audience isolation both ways: alias token rejected on bundle, bundle token rejected on alias!
+  const aliasOnBundle = await mf.dispatchFetch(`${origin}/bundle/unified/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${claudeWork.access_token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 40, method: 'tools/list' }),
+  });
+  assert.equal(aliasOnBundle.status, 401, 'Alias token must not access bundle endpoint');
+
+  const bundleOnAlias = await mf.dispatchFetch(`${origin}/a/work-mail/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hubClient.access_token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 41, method: 'tools/list' }),
+  });
+  assert.equal(bundleOnAlias.status, 401, 'Bundle token must not access individual alias endpoint');
+
+  // Bundle tools/list returns pinned + discover_tools + invoke_tool
+  const hubListRes = await mf.dispatchFetch(`${origin}/bundle/unified/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hubClient.access_token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 42, method: 'tools/list' }),
+  });
+  const hubList = await hubListRes.json();
+  assert.deepEqual(
+    hubList.result.tools.map(t => t.name),
+    ['work_mail_list_messages', 'discover_tools', 'invoke_tool']
+  );
+
+  // Bundle invoke_tool routes to personal@dev and work@acme with strict per-alias token + readOnly isolation
+  const hubPersonalRead = await mf.dispatchFetch(`${origin}/bundle/unified/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hubClient.access_token}` },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 43,
+      method: 'tools/call',
+      params: { name: 'invoke_tool', arguments: { name: 'personal_mail_list_messages', arguments: {} } },
+    }),
+  });
+  assert.ok((await hubPersonalRead.json()).result.content[0].text.includes('Executed list_messages as me@personal.dev'));
+
+  const hubPersonalWriteBlocked = await mf.dispatchFetch(`${origin}/bundle/unified/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hubClient.access_token}` },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 44,
+      method: 'tools/call',
+      params: { name: 'invoke_tool', arguments: { name: 'personal_mail_send_email', arguments: {} } },
+    }),
+  });
+  assert.equal((await hubPersonalWriteBlocked.json()).error.code, -32003);
+
+  // 14. OAuth + Context Tax Doctor against /bundle/unified/mcp with Bearer token -> 0 fail, 0 warn, progressive detected!
+  const hubDoctor = await runOAuthDoctor(`${origin}/bundle/unified/mcp`, {
+    fetchImpl: (u, init) => mf.dispatchFetch(u, init),
+    authHeader: `Bearer ${hubClient.access_token}`,
+  });
+  assert.equal(hubDoctor.summary.fail, 0, JSON.stringify(hubDoctor, null, 2));
+  assert.equal(hubDoctor.summary.warn, 0, JSON.stringify(hubDoctor, null, 2));
+  assert.equal(hubDoctor.metadata.toolFootprint.probed, true);
+  assert.equal(hubDoctor.metadata.toolFootprint.progressiveDisclosureDetected, true);
+
   console.log(
-    '✅ E2E passed: multi-account aliases, cross-client Claude+Codex login, audience isolation, tool/title prefixing, read-only guardrail, rotating silent refresh + delayed 401 deduplication, and OAuth Doctor (0 fails / 0 warns).'
+    '✅ E2E passed: multi-account aliases, cross-client Claude+Codex login, audience isolation, tool/title prefixing, read-only guardrail, rotating silent refresh + delayed 401 deduplication, per-alias progressive disclosure, unified multi-alias Hub bundle, and OAuth + Context Tax Doctor (0 fails / 0 warns).'
   );
 } finally {
   await mf.dispose();

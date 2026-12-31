@@ -5,6 +5,8 @@ const ALIAS_PREFIX = 'passport:alias:';
 const SECRET_PREFIX = 'passport:secret:';
 const TOKEN_PREFIX = 'passport:token:';
 const LOCK_PREFIX = 'passport:refresh_lock:';
+const BUNDLE_INDEX_KEY = 'passport:bundles:index';
+const BUNDLE_PREFIX = 'passport:bundle:';
 
 export const VALID_AUTH_MODES = new Set([
   'oauth_preset',
@@ -15,6 +17,7 @@ export const VALID_AUTH_MODES = new Set([
 ]);
 
 export const VALID_PRESETS = new Set(['entra', 'slack', 'google', 'github', 'generic_oauth2']);
+export const VALID_DISCLOSURE_MODES = new Set(['passthrough', 'progressive']);
 
 export class VaultError extends Error {
   constructor(message, status = 400) {
@@ -95,6 +98,27 @@ export function normalizeStringList(raw) {
   return [...new Set(arr.map(x => String(x).trim()).filter(Boolean))].slice(0, 200);
 }
 
+export function normalizeDisclosure(rawInput, existing = null, defaultMode = 'passthrough') {
+  const modeRaw =
+    rawInput?.mode !== undefined
+      ? rawInput.mode
+      : rawInput?.disclosureMode !== undefined
+        ? rawInput.disclosureMode
+        : existing?.mode ?? defaultMode;
+  const mode = String(modeRaw || defaultMode).trim().toLowerCase();
+  if (!VALID_DISCLOSURE_MODES.has(mode)) {
+    throw new VaultError(`Invalid disclosure mode "${mode}". Expected "passthrough" or "progressive".`);
+  }
+  const pinnedRaw =
+    rawInput?.pinnedTools !== undefined
+      ? rawInput.pinnedTools
+      : existing?.pinnedTools ?? [];
+  return {
+    mode,
+    pinnedTools: normalizeStringList(pinnedRaw),
+  };
+}
+
 export function sanitizeAliasForDisplay(alias, secretMeta = null, tokenMeta = null) {
   return {
     slug: alias.slug,
@@ -117,11 +141,30 @@ export function sanitizeAliasForDisplay(alias, secretMeta = null, tokenMeta = nu
       allowTools: alias.policy?.allowTools || [],
       denyTools: alias.policy?.denyTools || [],
     },
+    disclosure: {
+      mode: alias.disclosure?.mode === 'progressive' ? 'progressive' : 'passthrough',
+      pinnedTools: Array.isArray(alias.disclosure?.pinnedTools) ? alias.disclosure.pinnedTools : [],
+    },
     createdAt: alias.createdAt,
     updatedAt: alias.updatedAt,
     hasClientSecret: Boolean(secretMeta?.hasClientSecret),
     hasStaticToken: Boolean(secretMeta?.hasStaticToken),
     connection: tokenMeta || { status: alias.authMode === 'none' ? 'ready' : 'disconnected' },
+  };
+}
+
+export function sanitizeBundleForDisplay(bundle) {
+  return {
+    slug: bundle.slug,
+    label: bundle.label,
+    aliases: Array.isArray(bundle.aliases) ? bundle.aliases : [],
+    enabled: bundle.enabled !== false,
+    disclosure: {
+      mode: bundle.disclosure?.mode === 'passthrough' ? 'passthrough' : 'progressive',
+      pinnedTools: Array.isArray(bundle.disclosure?.pinnedTools) ? bundle.disclosure.pinnedTools : [],
+    },
+    createdAt: bundle.createdAt,
+    updatedAt: bundle.updatedAt,
   };
 }
 
@@ -268,6 +311,14 @@ export async function upsertAlias(kv, input, encryptionKey, { allowPrivate = fal
     : existing?.tokenUrl || '';
 
   const now = new Date().toISOString();
+  const disclosureInput =
+    input.disclosure !== undefined
+      ? input.disclosure
+      : input.disclosureMode !== undefined || input.pinnedTools !== undefined
+        ? { mode: input.disclosureMode, pinnedTools: input.pinnedTools }
+        : undefined;
+  const disclosure = normalizeDisclosure(disclosureInput, existing?.disclosure, 'passthrough');
+
   const record = {
     slug,
     label,
@@ -301,6 +352,7 @@ export async function upsertAlias(kv, input, encryptionKey, { allowPrivate = fal
           ? normalizeStringList(input.policy.denyTools)
           : existing?.policy?.denyTools || [],
     },
+    disclosure,
     createdAt: existing?.createdAt || now,
     updatedAt: now,
   };
@@ -370,4 +422,102 @@ export async function releaseRefreshLease(kv, slug, ownerId) {
   if (existing?.ownerId === ownerId) {
     await kv.delete(key);
   }
+}
+
+async function listBundleSlugsFromPrefix(kv) {
+  if (typeof kv?.list !== 'function') return [];
+  const slugs = [];
+  let cursor;
+  for (let page = 0; page < 20; page++) {
+    const res = await kv.list({ prefix: BUNDLE_PREFIX, ...(cursor ? { cursor } : {}) });
+    for (const key of res?.keys || []) {
+      const name = String(key?.name || '');
+      if (name.startsWith(BUNDLE_PREFIX)) {
+        const slug = name.slice(BUNDLE_PREFIX.length);
+        if (slug) slugs.push(slug);
+      }
+    }
+    if (!res || res.list_complete || !res.cursor) break;
+    cursor = res.cursor;
+  }
+  return slugs;
+}
+
+export async function listBundleSlugs(kv) {
+  const [fromIndex, fromPrefix] = await Promise.all([
+    kv.get(BUNDLE_INDEX_KEY, 'json').catch(() => null),
+    listBundleSlugsFromPrefix(kv).catch(() => []),
+  ]);
+  const indexSlugs = Array.isArray(fromIndex) ? fromIndex : [];
+  return [...new Set([...indexSlugs, ...fromPrefix])].sort();
+}
+
+async function saveBundleSlugs(kv, slugs) {
+  const unique = [...new Set(slugs)].sort();
+  await kv.put(BUNDLE_INDEX_KEY, JSON.stringify(unique));
+  return unique;
+}
+
+export async function getBundle(kv, slug) {
+  if (!slug) return null;
+  return await kv.get(BUNDLE_PREFIX + slug, 'json');
+}
+
+export async function listBundles(kv) {
+  const slugs = await listBundleSlugs(kv);
+  const items = await Promise.all(slugs.map(slug => getBundle(kv, slug)));
+  return items.filter(Boolean);
+}
+
+export async function upsertBundle(kv, input) {
+  const slug = normalizeSlug(input.slug);
+  const existing = await getBundle(kv, slug);
+  const label = String(input.label ?? existing?.label ?? slug).trim().slice(0, 80) || slug;
+
+  const rawAliases = input.aliases !== undefined ? normalizeStringList(input.aliases) : existing?.aliases || [];
+  const aliases = rawAliases.map(a => normalizeSlug(a));
+  if (aliases.length === 0) {
+    throw new VaultError('Bundle must include at least one alias slug.');
+  }
+  if (aliases.length > 30) {
+    throw new VaultError('Bundle cannot include more than 30 aliases.');
+  }
+
+  const disclosureInput =
+    input.disclosure !== undefined
+      ? input.disclosure
+      : input.disclosureMode !== undefined || input.pinnedTools !== undefined
+        ? { mode: input.disclosureMode, pinnedTools: input.pinnedTools }
+        : undefined;
+  const disclosure = normalizeDisclosure(disclosureInput, existing?.disclosure, 'progressive');
+
+  const now = new Date().toISOString();
+  const record = {
+    slug,
+    label,
+    aliases,
+    enabled: input.enabled !== undefined ? Boolean(input.enabled) : existing?.enabled !== false,
+    disclosure,
+    createdAt: existing?.createdAt || now,
+    updatedAt: now,
+  };
+
+  await kv.put(BUNDLE_PREFIX + slug, JSON.stringify(record));
+  const slugs = await listBundleSlugs(kv);
+  if (!slugs.includes(slug)) {
+    await saveBundleSlugs(kv, [...slugs, slug]);
+  }
+  return { bundle: record };
+}
+
+export async function deleteBundle(kv, slug) {
+  const normalized = normalizeSlug(slug);
+  const slugs = await listBundleSlugs(kv);
+  await Promise.all([
+    kv.delete(BUNDLE_PREFIX + normalized),
+    saveBundleSlugs(
+      kv,
+      slugs.filter(s => s !== normalized)
+    ),
+  ]);
 }

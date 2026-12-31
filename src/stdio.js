@@ -2,17 +2,18 @@ import readline from 'node:readline';
 import { isIP } from 'node:net';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { runOAuthDoctor } from './doctor.js';
+import { analyzeToolFootprint, runOAuthDoctor } from './doctor.js';
 import { PROVIDER_PRESETS } from './providers.js';
 import { evaluateToolPolicy, prefixTool } from './mcp-proxy.js';
+import { buildAliasCatalogEntries, compareDisclosureFootprint } from './progressive.js';
 
 const SERVER_INFO = {
   name: 'mcp-passport',
-  version: '0.1.0',
+  version: '0.2.0',
 };
 
 const SERVER_INSTRUCTIONS =
-  'MCP Passport diagnostic and policy toolkit. Use diagnose_remote_mcp_oauth to audit any public HTTPS remote MCP server for RFC 9728, RFC 8414, PKCE S256, DCR/CIMD, trailing-slash, and CORS compliance; list_oauth_provider_presets to inspect built-in static OAuth bridge presets (Entra ID, Slack, Google, GitHub, Generic OAuth2); and evaluate_alias_tool_policy to simulate fail-closed Read-Only guardrails, allow/deny glob rules, and per-alias tool prefixing.';
+  'MCP Passport diagnostic and policy toolkit. Use diagnose_remote_mcp_oauth to audit any public HTTPS remote MCP server for RFC 9728, RFC 8414, PKCE S256, DCR/CIMD, trailing-slash, CORS, and Context Tax compliance; list_oauth_provider_presets to inspect built-in static OAuth bridge presets; evaluate_alias_tool_policy to simulate fail-closed Read-Only guardrails and per-alias tool prefixing; and audit_mcp_tool_footprint to estimate tool schema token cost and Progressive Disclosure savings.';
 
 export const TOOLS = [
   {
@@ -133,6 +134,51 @@ export const TOOLS = [
         description_prefix: {
           type: 'string',
           description: 'Optional human-readable label prepended to tool descriptions and titles (for example, "[Work Notion]").',
+        },
+      },
+      required: ['tools'],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'audit_mcp_tool_footprint',
+    title: 'Audit MCP Tool Schema Context Tax & Progressive Disclosure Savings',
+    description:
+      'Measure upfront Context Tax (tool count, UTF-8 schema bytes, instructions bytes, estimated tokens, readOnlyHint annotations coverage, and top heaviest tools) for a list of MCP tool definitions, and calculate estimated token savings when wrapped behind MCP Passport Progressive Disclosure mode (pinned tools + discover_tools / invoke_tool).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tools: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 200,
+          description: 'MCP tool definitions to measure.',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', minLength: 1 },
+              title: { type: 'string' },
+              description: { type: 'string' },
+              inputSchema: { type: 'object' },
+              annotations: { type: 'object' },
+            },
+            required: ['name'],
+          },
+        },
+        instructions: {
+          type: 'string',
+          description: 'Optional MCP initialize instructions string to include in total token budget.',
+        },
+        pinned_tools: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional glob patterns for tools to keep pinned in Progressive Disclosure simulation.',
         },
       },
       required: ['tools'],
@@ -301,6 +347,50 @@ export async function callTool(name, args = {}, { fetchImpl = fetch } = {}) {
                 blocked: results.filter(r => !r.allowed).length,
               },
               results,
+            },
+            null,
+            2
+          ),
+        },
+      ],
+    };
+  }
+
+  if (name === 'audit_mcp_tool_footprint') {
+    if (!Array.isArray(args.tools) || args.tools.length === 0) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: 'Parameter "tools" must be a non-empty array of tool definitions.' }],
+      };
+    }
+    const instructions = typeof args.instructions === 'string' ? args.instructions : '';
+    const pinnedTools = Array.isArray(args.pinned_tools) ? args.pinned_tools : [];
+    const footprint = analyzeToolFootprint(args.tools, { instructions });
+    const entries = buildAliasCatalogEntries(args.tools, {
+      slug: 'audit',
+      label: 'Audited Server',
+      toolPrefix: '',
+      descriptionPrefix: '',
+      policy: {},
+    });
+    const progressiveComparison = compareDisclosureFootprint(entries, {
+      prefix: '',
+      scopeLabel: 'this server',
+      pinnedTools,
+    });
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(
+            {
+              footprint,
+              progressiveSavings: {
+                fullTokens: progressiveComparison.full.estimatedTokens,
+                progressiveTokens: progressiveComparison.progressive.estimatedTokens,
+                savedTokens: progressiveComparison.savedTokens,
+                reductionPct: progressiveComparison.reductionPct,
+              },
             },
             null,
             2

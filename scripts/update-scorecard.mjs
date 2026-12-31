@@ -103,6 +103,13 @@ function buildSummary(entries) {
     };
   };
 
+  const probedFootprints = entries.map(e => e.toolFootprint).filter(fp => fp?.probed);
+  const heavyFootprints = probedFootprints.filter(fp => fp.grade === 'heavy').length;
+  const avgTokens =
+    probedFootprints.length > 0
+      ? Math.round(probedFootprints.reduce((sum, fp) => sum + (fp.estimatedTokens || 0), 0) / probedFootprints.length)
+      : 0;
+
   return {
     total,
     clean,
@@ -113,8 +120,23 @@ function buildSummary(entries) {
       trailingSlash: byCheck('trailing_slash'),
       cors: byCheck('cors'),
       httpMethodSemantics: byCheck('http_method_semantics'),
+      contextTax: {
+        probed: probedFootprints.length,
+        heavy: heavyFootprints,
+        avgTokens,
+      },
     },
   };
+}
+
+function shortFootprintMd(fp) {
+  if (!fp || !fp.probed) {
+    return fp?.reason === 'auth_required' ? 'Auth req.' : '—';
+  }
+  const tok = fp.estimatedTokens >= 1000
+    ? `~${(fp.estimatedTokens / 1000).toFixed(1)}k tok`
+    : `~${fp.estimatedTokens} tok`;
+  return `${fp.toolCount} tools (${tok})`;
 }
 
 function shortStatusMd(status) {
@@ -139,6 +161,8 @@ function shortNotes(entry) {
       if (c.id === 'rfc8414') return 'RFC 8414 missing';
       if (c.id === 'pkce') return 'PKCE S256 missing';
       if (c.id === 'refresh_token') return 'No refresh_token';
+      if (c.id === 'context_tax') return 'High Context Tax';
+      if (c.id === 'tool_annotations') return 'Missing readOnlyHint';
       return c.title;
     })
     .join(' · ');
@@ -164,6 +188,11 @@ function renderMarkdown(snapshot) {
     `- **Trailing-Slash Trap (\`/.well-known/.../mcp/\`):** ${summary.metrics.trailingSlash.warn} / ${summary.metrics.trailingSlash.applicable} path-based endpoints`,
     `- **Browser CORS Preflight Gaps (\`claude.ai\`):** ${summary.metrics.cors.warn} / ${summary.metrics.cors.applicable} endpoints`,
     `- **Streamable-HTTP GET / 405 \`Allow\` Gaps:** ${summary.metrics.httpMethodSemantics.warn} / ${summary.metrics.httpMethodSemantics.applicable} endpoints`,
+    ...(summary.metrics.contextTax?.probed > 0
+      ? [
+          `- **Tool Schema Context Tax (Unauthenticated / Probed):** ${summary.metrics.contextTax.probed} probed, ${summary.metrics.contextTax.heavy} heavy (avg ~${summary.metrics.contextTax.avgTokens} tokens)`,
+        ]
+      : []),
     '',
   ];
 
@@ -179,15 +208,15 @@ function renderMarkdown(snapshot) {
   lines.push(
     '## Live Results Table',
     '',
-    '| # | Platform | Endpoint | Score (P/W/F) | DCR / CIMD | Trailing `/` | CORS | GET / 405 | Notes |',
-    '| :-: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |'
+    '| # | Platform | Endpoint | Score (P/W/F) | DCR / CIMD | Trailing `/` | CORS | GET / 405 | Context Tax | Notes |',
+    '| :-: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |'
   );
 
   servers.forEach((s, idx) => {
     const byId = checkStatusMap(s);
     const score = `**${s.summary.pass} / ${s.summary.warn} / ${s.summary.fail}**`;
     lines.push(
-      `| ${idx + 1} | **${escapeMd(s.name)}** | \`${s.url}\` | ${score} | ${shortStatusMd(byId.dcr_cimd)} | ${shortStatusMd(byId.trailing_slash)} | ${shortStatusMd(byId.cors)} | ${shortStatusMd(byId.http_method_semantics)} | ${escapeMd(shortNotes(s))} |`
+      `| ${idx + 1} | **${escapeMd(s.name)}** | \`${s.url}\` | ${score} | ${shortStatusMd(byId.dcr_cimd)} | ${shortStatusMd(byId.trailing_slash)} | ${shortStatusMd(byId.cors)} | ${shortStatusMd(byId.http_method_semantics)} | ${escapeMd(shortFootprintMd(s.toolFootprint))} | ${escapeMd(shortNotes(s))} |`
     );
   });
 
@@ -639,6 +668,7 @@ function renderHtml(snapshot) {
             <th>Trailing /</th>
             <th>CORS</th>
             <th>GET / 405</th>
+            <th>Context Tax</th>
             <th>Key Finding</th>
           </tr>
         </thead>
@@ -736,11 +766,22 @@ function renderHtml(snapshot) {
       root.innerHTML = '<section class="changes-banner"><h2>What Changed Since Last Probe</h2><ul>' + items + '</ul></section>';
     }
 
+    function footprintCell(fp) {
+      if (!fp || !fp.probed) {
+        return '<span class="badge badge-na">' + (fp?.reason === 'auth_required' ? 'Auth req.' : '&mdash;') + '</span>';
+      }
+      const tok = fp.estimatedTokens >= 1000
+        ? '~' + (fp.estimatedTokens / 1000).toFixed(1) + 'k tok'
+        : '~' + fp.estimatedTokens + ' tok';
+      const cls = fp.grade === 'heavy' ? 'badge-warn' : 'badge-pass';
+      return '<span class="badge ' + cls + '">' + fp.toolCount + ' tools · ' + tok + '</span>';
+    }
+
     function renderTable() {
       const tbody = document.getElementById('scorecard-body');
       const rows = SNAPSHOT.servers.filter(matchesFilter);
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--subtle);padding:24px;">No matching servers.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--subtle);padding:24px;">No matching servers.</td></tr>';
         return;
       }
 
@@ -758,6 +799,7 @@ function renderHtml(snapshot) {
             '<td>' + badge(m.trailing_slash?.status) + '</td>' +
             '<td>' + badge(m.cors?.status) + '</td>' +
             '<td>' + badge(m.http_method_semantics?.status) + '</td>' +
+            '<td>' + footprintCell(s.toolFootprint) + '</td>' +
             '<td style="color:var(--muted);font-size:0.82rem;">' + esc(findingSummary(s)) + '</td>' +
           '</tr>'
         );
@@ -769,10 +811,14 @@ function renderHtml(snapshot) {
               '<div class="check-detail">' + esc(c.detail) + '</div>' +
             '</div>'
           ).join('');
+          const fpNote = s.toolFootprint?.probed
+            ? '<div class="repro-bar" style="margin-bottom:10px"><span><strong>Context Tax:</strong> ' + s.toolFootprint.toolCount + ' tools · ' + (s.toolFootprint.totalBytes / 1024).toFixed(1) + ' KB (~' + s.toolFootprint.estimatedTokens + ' tokens) · readOnlyHint ' + Math.round((s.toolFootprint.annotationsCoverage || 0) * 100) + '%</span></div>'
+            : '<div class="repro-bar" style="margin-bottom:10px"><span><strong>Context Tax:</strong> Pass <code>--bearer "$TOKEN"</code> to audit authenticated <code>tools/list</code> schema size.</span></div>';
           const cmd = 'npx mcp-passport-cli ' + s.url;
           html.push(
-            '<tr class="detail-row"><td colspan="8">' +
+            '<tr class="detail-row"><td colspan="9">' +
               '<div class="checks-grid">' + checkCards + '</div>' +
+              fpNote +
               '<div class="repro-bar">' +
                 '<span>Reproduce live: <code>' + esc(cmd) + '</code></span>' +
                 '<button type="button" class="copy-btn" data-copy="' + esc(cmd) + '">Copy CLI Command</button>' +
@@ -874,6 +920,7 @@ async function main() {
         summary: r.summary,
         checks: r.checks,
         fixes: r.fixes,
+        toolFootprint: r.metadata?.toolFootprint || { probed: false, reason: 'unavailable' },
       };
     })
     .sort(compareEntries)

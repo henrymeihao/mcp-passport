@@ -16,28 +16,28 @@
 
 ## Live Results Table
 
-| # | Platform | Endpoint | Score (P/W/F) | DCR / CIMD | Trailing `/` | CORS | GET / 405 | Notes |
-| :-: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| 1 | **Linear** | `https://mcp.linear.app/mcp` | **10 / 0 / 0** | Pass | Pass | Pass | Pass | All checks passed cleanly |
-| 2 | **Atlassian (v2)** | `https://mcp.atlassian.com/v2/mcp` | **10 / 0 / 0** | Pass | Pass | Pass | Pass | All checks passed cleanly |
-| 3 | **Square** | `https://mcp.squareup.com/mcp` | **10 / 0 / 0** | Pass | Pass | Pass | Pass | All checks passed cleanly |
-| 4 | **Canva** | `https://mcp.canva.com/mcp` | **10 / 0 / 0** | Pass | Pass | Pass | Pass | All checks passed cleanly |
-| 5 | **Figma** | `https://mcp.figma.com/mcp` | **9 / 1 / 0** | Pass | Pass | Pass | Warn | GET/405 Allow gap |
-| 6 | **Notion** | `https://mcp.notion.com/mcp` | **9 / 1 / 0** | Pass | Warn | Pass | Pass | Trailing `/` 404 |
-| 7 | **PayPal** | `https://mcp.paypal.com/mcp` | **9 / 1 / 0** | Pass | Warn | Pass | Pass | Trailing `/` 404 |
-| 8 | **Intercom** | `https://mcp.intercom.com/mcp` | **9 / 1 / 0** | Pass | Warn | Pass | Pass | Trailing `/` 404 |
-| 9 | **Sentry** | `https://mcp.sentry.dev/mcp` | **9 / 1 / 0** | Pass | Pass | Warn | Pass | CORS preflight gap |
-| 10 | **Neon** | `https://mcp.neon.tech/mcp` | **9 / 1 / 0** | Pass | Pass | Warn | Pass | CORS preflight gap |
-| 11 | **PostHog** | `https://mcp.posthog.com/mcp` | **9 / 1 / 0** | Pass | Pass | Warn | Pass | CORS preflight gap |
-| 12 | **Stripe** | `https://mcp.stripe.com` | **8 / 1 / 0** | Pass | — | Warn | Pass | CORS preflight gap |
-| 13 | **Vercel** | `https://mcp.vercel.com` | **8 / 1 / 0** | Pass | — | Warn | Pass | CORS preflight gap |
-| 14 | **Cloudflare Bindings** | `https://bindings.mcp.cloudflare.com/mcp` | **8 / 2 / 0** | Pass | Warn | Warn | Pass | Trailing `/` 404 · CORS preflight gap |
-| 15 | **Supabase** | `https://mcp.supabase.com/mcp` | **8 / 2 / 0** | Pass | Warn | Warn | Pass | Trailing `/` 404 · CORS preflight gap |
-| 16 | **Zapier** | `https://mcp.zapier.com/api/mcp/mcp` | **8 / 2 / 0** | Pass | Pass | Warn | Pass | 401 challenge gap · CORS preflight gap |
-| 17 | **GitHub** | `https://api.githubcopilot.com/mcp` | **9 / 0 / 1** | **Fail** | Pass | Pass | Pass | No DCR/CIMD |
-| 18 | **Box** | `https://mcp.box.com/` | **8 / 0 / 1** | **Fail** | — | Pass | Pass | No DCR/CIMD |
-| 19 | **Asana** | `https://mcp.asana.com/v2/mcp` | **7 / 2 / 1** | **Fail** | Warn | Warn | Pass | Trailing `/` 404 · No DCR/CIMD · CORS preflight gap |
-| 20 | **Slack** | `https://mcp.slack.com/mcp` | **6 / 3 / 1** | **Fail** | Warn | Warn | Pass | RFC 9728 mismatch · Trailing `/` 404 · No DCR/CIMD |
+| # | Platform | Endpoint | Score (P/W/F) | DCR / CIMD | Trailing `/` | CORS | GET / 405 | Context Tax | Notes |
+| :-: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| 1 | **Linear** | `https://mcp.linear.app/mcp` | **10 / 0 / 0** | Pass | Pass | Pass | Pass | — | All checks passed cleanly |
+| 2 | **Atlassian (v2)** | `https://mcp.atlassian.com/v2/mcp` | **10 / 0 / 0** | Pass | Pass | Pass | Pass | — | All checks passed cleanly |
+| 3 | **Square** | `https://mcp.squareup.com/mcp` | **10 / 0 / 0** | Pass | Pass | Pass | Pass | — | All checks passed cleanly |
+| 4 | **Canva** | `https://mcp.canva.com/mcp` | **10 / 0 / 0** | Pass | Pass | Pass | Pass | — | All checks passed cleanly |
+| 5 | **Figma** | `https://mcp.figma.com/mcp` | **9 / 1 / 0** | Pass | Pass | Pass | Warn | — | GET/405 Allow gap |
+| 6 | **Notion** | `https://mcp.notion.com/mcp` | **9 / 1 / 0** | Pass | Warn | Pass | Pass | — | Trailing `/` 404 |
+| 7 | **PayPal** | `https://mcp.paypal.com/mcp` | **9 / 1 / 0** | Pass | Warn | Pass | Pass | — | Trailing `/` 404 |
+| 8 | **Intercom** | `https://mcp.intercom.com/mcp` | **9 / 1 / 0** | Pass | Warn | Pass | Pass | — | Trailing `/` 404 |
+| 9 | **Sentry** | `https://mcp.sentry.dev/mcp` | **9 / 1 / 0** | Pass | Pass | Warn | Pass | — | CORS preflight gap |
+| 10 | **Neon** | `https://mcp.neon.tech/mcp` | **9 / 1 / 0** | Pass | Pass | Warn | Pass | — | CORS preflight gap |
+| 11 | **PostHog** | `https://mcp.posthog.com/mcp` | **9 / 1 / 0** | Pass | Pass | Warn | Pass | — | CORS preflight gap |
+| 12 | **Stripe** | `https://mcp.stripe.com` | **8 / 1 / 0** | Pass | — | Warn | Pass | — | CORS preflight gap |
+| 13 | **Vercel** | `https://mcp.vercel.com` | **8 / 1 / 0** | Pass | — | Warn | Pass | — | CORS preflight gap |
+| 14 | **Cloudflare Bindings** | `https://bindings.mcp.cloudflare.com/mcp` | **8 / 2 / 0** | Pass | Warn | Warn | Pass | — | Trailing `/` 404 · CORS preflight gap |
+| 15 | **Supabase** | `https://mcp.supabase.com/mcp` | **8 / 2 / 0** | Pass | Warn | Warn | Pass | — | Trailing `/` 404 · CORS preflight gap |
+| 16 | **Zapier** | `https://mcp.zapier.com/api/mcp/mcp` | **8 / 2 / 0** | Pass | Pass | Warn | Pass | — | 401 challenge gap · CORS preflight gap |
+| 17 | **GitHub** | `https://api.githubcopilot.com/mcp` | **9 / 0 / 1** | **Fail** | Pass | Pass | Pass | — | No DCR/CIMD |
+| 18 | **Box** | `https://mcp.box.com/` | **8 / 0 / 1** | **Fail** | — | Pass | Pass | — | No DCR/CIMD |
+| 19 | **Asana** | `https://mcp.asana.com/v2/mcp` | **7 / 2 / 1** | **Fail** | Warn | Warn | Pass | — | Trailing `/` 404 · No DCR/CIMD · CORS preflight gap |
+| 20 | **Slack** | `https://mcp.slack.com/mcp` | **6 / 3 / 1** | **Fail** | Warn | Warn | Pass | — | RFC 9728 mismatch · Trailing `/` 404 · No DCR/CIMD |
 
 ## Reproduce Locally or Use in Your Own CI
 

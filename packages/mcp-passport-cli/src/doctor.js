@@ -1,3 +1,128 @@
+const UTF8_ENCODER = new TextEncoder();
+
+function utf8Bytes(text) {
+  return UTF8_ENCODER.encode(String(text ?? '')).byteLength;
+}
+
+function estimateTokens(bytes) {
+  return bytes > 0 ? Math.ceil(bytes / 4) : 0;
+}
+
+function parseRpcFromResponseText(bodyText, contentType, rpcId = null) {
+  const ct = String(contentType || '').toLowerCase();
+  if (ct.includes('text/event-stream')) {
+    const messages = [];
+    for (const rawLine of String(bodyText || '').split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (!data.startsWith('{') && !data.startsWith('[')) continue;
+      try {
+        const parsed = JSON.parse(data);
+        if (Array.isArray(parsed)) messages.push(...parsed);
+        else messages.push(parsed);
+      } catch {
+        // ignore non-JSON SSE frames
+      }
+    }
+    if (rpcId !== null && rpcId !== undefined) {
+      const exact = messages.find(m => m && m.id === rpcId);
+      if (exact) return exact;
+    }
+    return messages.find(m => m && (m.result !== undefined || m.error !== undefined)) || null;
+  }
+  if (!String(bodyText || '').trim()) return null;
+  try {
+    const parsed = JSON.parse(bodyText);
+    if (Array.isArray(parsed)) {
+      if (rpcId !== null && rpcId !== undefined) {
+        return parsed.find(m => m && m.id === rpcId) || parsed[0] || null;
+      }
+      return parsed[0] || null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Computes Context Tax / Tool Footprint metrics for a list of MCP tools
+ * and optional server instructions.
+ */
+export function analyzeToolFootprint(tools, { instructions = '' } = {}) {
+  const list = Array.isArray(tools) ? tools : [];
+  const toolMetrics = list.map(tool => {
+    const bytes = utf8Bytes(JSON.stringify(tool));
+    const ann = tool?.annotations && typeof tool.annotations === 'object' ? tool.annotations : null;
+    const hasReadOnlyHint = typeof ann?.readOnlyHint === 'boolean';
+    const hasDestructiveHint = typeof ann?.destructiveHint === 'boolean';
+    const hasAnyAnnotation = Boolean(ann && Object.keys(ann).length > 0);
+    return {
+      name: String(tool?.name || ''),
+      bytes,
+      estimatedTokens: estimateTokens(bytes),
+      hasReadOnlyHint,
+      hasDestructiveHint,
+      hasAnyAnnotation,
+    };
+  });
+
+  const schemaBytes = utf8Bytes(JSON.stringify(list));
+  const instructionsBytes = utf8Bytes(instructions || '');
+  const totalBytes = schemaBytes + instructionsBytes;
+  const estimatedSchemaTokens = estimateTokens(schemaBytes);
+  const estimatedInstructionsTokens = estimateTokens(instructionsBytes);
+  const estimatedTokens = estimateTokens(totalBytes);
+
+  const annotatedCount = toolMetrics.filter(t => t.hasAnyAnnotation).length;
+  const readOnlyHintCount = toolMetrics.filter(t => t.hasReadOnlyHint).length;
+  const missingReadOnlyHintCount = list.length - readOnlyHintCount;
+  const annotationsCoverage = list.length > 0 ? Number((readOnlyHintCount / list.length).toFixed(3)) : 1;
+
+  const heaviestTools = [...toolMetrics]
+    .sort((a, b) => b.bytes - a.bytes)
+    .slice(0, 5)
+    .map(({ name, bytes, estimatedTokens: tokens }) => ({
+      name,
+      bytes,
+      estimatedTokens: tokens,
+    }));
+
+  const lowerNames = list.map(t => String(t?.name || '').toLowerCase());
+  const hasDiscoverMeta = lowerNames.some(
+    n => n.includes('discover_tools') || n.includes('search_tools') || n.includes('list_tools')
+  );
+  const hasInvokeMeta = lowerNames.some(
+    n => n.includes('invoke_tool') || n.includes('call_tool') || n.includes('execute_tool')
+  );
+  const progressiveDisclosureDetected = list.length <= 8 && hasDiscoverMeta && hasInvokeMeta;
+
+  let grade = 'lean';
+  if (estimatedTokens > 10000 || list.length > 35) {
+    grade = 'heavy';
+  } else if (estimatedTokens > 4000 || list.length > 15) {
+    grade = 'moderate';
+  }
+
+  return {
+    toolCount: list.length,
+    schemaBytes,
+    instructionsBytes,
+    totalBytes,
+    estimatedSchemaTokens,
+    estimatedInstructionsTokens,
+    estimatedTokens,
+    annotatedCount,
+    readOnlyHintCount,
+    missingReadOnlyHintCount,
+    annotationsCoverage,
+    progressiveDisclosureDetected,
+    grade,
+    heaviestTools,
+  };
+}
+
 export function extractResourceMetadataFromWwwAuth(headerValue) {
   if (!headerValue) return null;
   const match = headerValue.match(/resource_metadata="([^"]+)"/i);
@@ -19,10 +144,13 @@ export function normalizeResourceIndicator(rawUrl, stripTrailingSlash = true) {
 
 /**
  * Runs a full MCP OAuth 2.1 / RFC 9728 / RFC 8414 / DCR / CIMD / CORS / Streamable-HTTP
- * diagnostic suite against any remote MCP URL. Shared between `npx mcp-passport-cli`
- * and the mcp-passport /admin UI.
+ * + optional Tool Footprint / Context Tax diagnostic suite against any remote MCP URL.
+ * Shared between `npx mcp-passport-cli` and the mcp-passport /admin UI.
  */
-export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 8000 } = {}) {
+export async function runOAuthDoctor(
+  rawUrl,
+  { fetchImpl = fetch, timeoutMs = 8000, authHeader = null, extraHeaders = {}, skipToolAudit = false } = {}
+) {
   const startedAt = Date.now();
   const checks = [];
   const fixes = [];
@@ -71,6 +199,8 @@ export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 80
   let wwwAuthHeader = null;
   let prmUrlHint = null;
   let mcpStatus = null;
+  let unauthSessionId = null;
+  let unauthInstructions = '';
   try {
     const probe = await timedFetch(target.toString(), {
       method: 'POST',
@@ -85,7 +215,7 @@ export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 80
         params: {
           protocolVersion: '2025-11-25',
           capabilities: {},
-          clientInfo: { name: 'mcp-passport-cli', version: '0.1.0' },
+          clientInfo: { name: 'mcp-passport-cli', version: '0.3.0' },
         },
       }),
     });
@@ -115,6 +245,12 @@ export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 80
         );
       }
     } else if (probe.ok) {
+      unauthSessionId = probe.headers.get('mcp-session-id') || null;
+      const probeText = await probe.text().catch(() => '');
+      const initRpc = parseRpcFromResponseText(probeText, probe.headers.get('content-type'), 1);
+      if (typeof initRpc?.result?.instructions === 'string') {
+        unauthInstructions = initRpc.result.instructions;
+      }
       checks.push({
         id: 'www_authenticate',
         status: 'warn',
@@ -483,6 +619,152 @@ export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 80
     });
   }
 
+  // 11. Context Tax / Tool Footprint audit (when server is public or caller provides auth headers)
+  const normalizedExtraHeaders =
+    extraHeaders && typeof extraHeaders === 'object' ? { ...extraHeaders } : {};
+  const hasExplicitAuth =
+    Boolean(authHeader) ||
+    Object.keys(normalizedExtraHeaders).some(k => k.toLowerCase() === 'authorization' || k.toLowerCase() === 'x-api-key');
+
+  let toolFootprint = { probed: false, reason: 'skipped' };
+
+  if (!skipToolAudit) {
+    const canProbeTools = hasExplicitAuth || (mcpStatus !== null && mcpStatus >= 200 && mcpStatus < 300);
+    if (!canProbeTools) {
+      toolFootprint = {
+        probed: false,
+        reason: mcpStatus === 401 ? 'auth_required' : 'unavailable',
+      };
+    } else {
+      try {
+        const reqHeaders = {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          ...normalizedExtraHeaders,
+          ...(authHeader ? { Authorization: authHeader } : {}),
+        };
+
+        let sessionId = hasExplicitAuth ? null : unauthSessionId;
+        let instructions = hasExplicitAuth ? '' : unauthInstructions;
+
+        if (hasExplicitAuth) {
+          const authInit = await timedFetch(target.toString(), {
+            method: 'POST',
+            headers: reqHeaders,
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: 'doctor-init',
+              method: 'initialize',
+              params: {
+                protocolVersion: '2025-11-25',
+                capabilities: {},
+                clientInfo: { name: 'mcp-passport-cli', version: '0.3.0' },
+              },
+            }),
+          });
+          if (authInit.ok) {
+            sessionId = authInit.headers.get('mcp-session-id') || null;
+            const txt = await authInit.text().catch(() => '');
+            const initRpc = parseRpcFromResponseText(txt, authInit.headers.get('content-type'), 'doctor-init');
+            if (typeof initRpc?.result?.instructions === 'string') {
+              instructions = initRpc.result.instructions;
+            }
+          }
+        }
+
+        const collectedTools = [];
+        let cursor = undefined;
+        let listOk = false;
+        for (let page = 0; page < 5; page++) {
+          const rpcId = `doctor-tools-${page}`;
+          const listRes = await timedFetch(target.toString(), {
+            method: 'POST',
+            headers: {
+              ...reqHeaders,
+              ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}),
+            },
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: rpcId,
+              method: 'tools/list',
+              params: cursor ? { cursor } : {},
+            }),
+          });
+          if (!listRes.ok) {
+            toolFootprint = { probed: false, reason: `http_${listRes.status}` };
+            break;
+          }
+          const txt = await listRes.text();
+          const rpc = parseRpcFromResponseText(txt, listRes.headers.get('content-type'), rpcId);
+          if (!rpc || rpc.error || !Array.isArray(rpc?.result?.tools)) {
+            toolFootprint = { probed: false, reason: 'invalid_tools_list' };
+            break;
+          }
+          listOk = true;
+          collectedTools.push(...rpc.result.tools);
+          const nextCursor = rpc.result.nextCursor;
+          if (!nextCursor || typeof nextCursor !== 'string') break;
+          cursor = nextCursor;
+        }
+
+        if (listOk) {
+          const fp = analyzeToolFootprint(collectedTools, { instructions });
+          toolFootprint = { probed: true, ...fp };
+
+          const kb = (fp.totalBytes / 1024).toFixed(1);
+          const heaviestHint = fp.heaviestTools
+            .slice(0, 2)
+            .map(t => `${t.name} (${(t.bytes / 1024).toFixed(1)} KB)`)
+            .join(', ');
+          const modeHint = fp.progressiveDisclosureDetected ? ' · progressive disclosure detected' : '';
+
+          if (fp.grade === 'heavy') {
+            checks.push({
+              id: 'context_tax',
+              status: 'warn',
+              title: 'Context Tax / Tool Schema Footprint',
+              detail: `${fp.toolCount} tools, ${kb} KB (~${fp.estimatedTokens} tokens)${fp.instructionsBytes ? ` incl. ${(fp.instructionsBytes / 1024).toFixed(1)} KB instructions` : ''}${heaviestHint ? `; heaviest: ${heaviestHint}` : ''}. High upfront context cost.`,
+            });
+            fixes.push(
+              'Enable Progressive Disclosure mode in mcp-passport (pins core tools + exposes discover_tools / invoke_tool) to cut upfront tool schema tokens by ~70-90%.'
+            );
+          } else {
+            checks.push({
+              id: 'context_tax',
+              status: 'pass',
+              title: 'Context Tax / Tool Schema Footprint',
+              detail: `${fp.toolCount} tools, ${kb} KB (~${fp.estimatedTokens} tokens, ${fp.grade})${modeHint}${heaviestHint ? `; heaviest: ${heaviestHint}` : ''}.`,
+            });
+          }
+
+          if (fp.toolCount > 0) {
+            const pct = Math.round(fp.annotationsCoverage * 100);
+            if (fp.annotationsCoverage >= 0.8) {
+              checks.push({
+                id: 'tool_annotations',
+                status: 'pass',
+                title: 'Tool Safety Annotations (readOnlyHint)',
+                detail: `${fp.readOnlyHintCount}/${fp.toolCount} tools (${pct}%) declare annotations.readOnlyHint.`,
+              });
+            } else {
+              checks.push({
+                id: 'tool_annotations',
+                status: 'warn',
+                title: 'Tool Safety Annotations (readOnlyHint)',
+                detail: `Only ${fp.readOnlyHintCount}/${fp.toolCount} tools (${pct}%) declare annotations.readOnlyHint (${fp.missingReadOnlyHintCount} missing).`,
+              });
+              fixes.push(
+                'Add MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`) so clients and read-only gateways can enforce safety guardrails accurately.'
+              );
+            }
+          }
+        }
+      } catch (err) {
+        toolFootprint = { probed: false, reason: `error: ${err.message}` };
+      }
+    }
+  }
+
   const summary = {
     pass: checks.filter(c => c.status === 'pass').length,
     warn: checks.filter(c => c.status === 'warn').length,
@@ -500,6 +782,7 @@ export async function runOAuthDoctor(rawUrl, { fetchImpl = fetch, timeoutMs = 80
     metadata: {
       protectedResource: prm,
       authorizationServer: asMeta,
+      toolFootprint,
     },
   };
 }
@@ -523,7 +806,7 @@ export function shouldFailGate(reportOrReports, failOn = 'fail') {
  */
 export async function runBatchOAuthDoctor(
   targets,
-  { concurrency = 4, timeoutMs = 8000, retries = 1, fetchImpl = fetch } = {}
+  { concurrency = 4, timeoutMs = 8000, retries = 1, fetchImpl = fetch, authHeader = null, extraHeaders = {}, skipToolAudit = false } = {}
 ) {
   const normalized = targets.map(t => (typeof t === 'string' ? { url: t } : t));
   const results = new Array(normalized.length);
@@ -532,7 +815,13 @@ export async function runBatchOAuthDoctor(
   const probeOne = async entry => {
     let lastReport = null;
     for (let attempt = 0; attempt <= retries; attempt++) {
-      const report = await runOAuthDoctor(entry.url, { fetchImpl, timeoutMs });
+      const report = await runOAuthDoctor(entry.url, {
+        fetchImpl,
+        timeoutMs,
+        authHeader: entry.authHeader ?? authHeader,
+        extraHeaders: entry.extraHeaders ?? extraHeaders,
+        skipToolAudit,
+      });
       lastReport = report;
       const unreachable = report.checks.some(
         c => c.id === 'www_authenticate' && c.status === 'fail' && /Request failed:/i.test(c.detail)
@@ -571,6 +860,16 @@ function statusBadge(status) {
   return '—';
 }
 
+function formatFootprintCell(fp) {
+  if (!fp || !fp.probed) {
+    return fp?.reason === 'auth_required' ? 'Auth req.' : '—';
+  }
+  const tokLabel = fp.estimatedTokens >= 1000
+    ? `~${(fp.estimatedTokens / 1000).toFixed(1)}k tok`
+    : `~${fp.estimatedTokens} tok`;
+  return `${fp.toolCount} tools (${tokLabel})`;
+}
+
 /**
  * Formats one or more OAuth Doctor reports as GitHub-Flavored Markdown (ready for $GITHUB_STEP_SUMMARY or PR comments).
  */
@@ -589,6 +888,22 @@ export function formatDoctorMarkdown(reportOrReports, { title = 'MCP Passport ·
     for (const c of r.checks) {
       lines.push(`| ${statusBadge(c.status)} | ${escapeMd(c.title)} | ${escapeMd(c.detail)} |`);
     }
+    const fp = r.metadata?.toolFootprint;
+    if (fp?.probed) {
+      lines.push(
+        '',
+        '### Context Tax / Tool Footprint',
+        '',
+        `- **Tools Exposed:** ${fp.toolCount} (${fp.grade}${fp.progressiveDisclosureDetected ? ', progressive disclosure detected' : ''})`,
+        `- **Total Payload:** ${(fp.totalBytes / 1024).toFixed(1)} KB (~${fp.estimatedTokens} tokens; schemas ${(fp.schemaBytes / 1024).toFixed(1)} KB, instructions ${(fp.instructionsBytes / 1024).toFixed(1)} KB)`,
+        `- **Safety Annotations (\`readOnlyHint\`):** ${fp.readOnlyHintCount}/${fp.toolCount} (${Math.round(fp.annotationsCoverage * 100)}%)`
+      );
+      if (fp.heaviestTools?.length) {
+        lines.push(
+          `- **Heaviest Tools:** ${fp.heaviestTools.map(t => `\`${t.name}\` (${(t.bytes / 1024).toFixed(1)} KB)`).join(', ')}`
+        );
+      }
+    }
     if (r.fixes.length > 0) {
       lines.push('', '### Recommended Fixes', '');
       for (const fix of r.fixes) lines.push(`- ${fix}`);
@@ -604,15 +919,15 @@ export function formatDoctorMarkdown(reportOrReports, { title = 'MCP Passport ·
     '',
     `**Audited:** ${list.length} endpoints · **Clean Pass:** ${cleanCount}/${list.length} · **Hard Fail:** ${failCount}/${list.length}`,
     '',
-    '| # | Target | Score (P/W/F) | DCR / CIMD | Trailing `/` | CORS | GET / 405 |',
-    '| :-: | :--- | :---: | :---: | :---: | :---: | :---: |',
+    '| # | Target | Score (P/W/F) | DCR / CIMD | Trailing `/` | CORS | GET / 405 | Context Tax |',
+    '| :-: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |',
   ];
   list.forEach((r, idx) => {
     const byId = Object.fromEntries(r.checks.map(c => [c.id, c.status]));
     const label = r.name ? `**${escapeMd(r.name)}** (\`${r.target}\`)` : `\`${r.target}\``;
     const score = `${r.summary.pass} / ${r.summary.warn} / ${r.summary.fail}`;
     lines.push(
-      `| ${idx + 1} | ${label} | ${score} | ${statusBadge(byId.dcr_cimd)} | ${statusBadge(byId.trailing_slash)} | ${statusBadge(byId.cors)} | ${statusBadge(byId.http_method_semantics)} |`
+      `| ${idx + 1} | ${label} | ${score} | ${statusBadge(byId.dcr_cimd)} | ${statusBadge(byId.trailing_slash)} | ${statusBadge(byId.cors)} | ${statusBadge(byId.http_method_semantics)} | ${escapeMd(formatFootprintCell(r.metadata?.toolFootprint))} |`
     );
   });
   return lines.join('\n');

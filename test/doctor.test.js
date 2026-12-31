@@ -222,12 +222,14 @@ test('runBatchOAuthDoctor and formatDoctorMarkdown handle multiple servers clean
 
 test('mcp-passport-cli supports --help, --version, CI gate flags, and error handling', () => {
   const helpOut = execFileSync(process.execPath, [CLI_PATH, '--help'], { encoding: 'utf8' });
-  assert.match(helpOut, /mcp-passport-cli v0\.2\.0/);
+  assert.match(helpOut, /mcp-passport-cli v0\.3\.0/);
   assert.match(helpOut, /--fail-on/);
   assert.match(helpOut, /--format/);
+  assert.match(helpOut, /--bearer/);
+  assert.match(helpOut, /--skip-tools/);
 
   const verOut = execFileSync(process.execPath, [CLI_PATH, '--version'], { encoding: 'utf8' }).trim();
-  assert.equal(verOut, '0.2.0');
+  assert.equal(verOut, '0.3.0');
 
   let badCmdCode = 0;
   try {
@@ -264,4 +266,79 @@ test('mcp-passport-cli supports --help, --version, CI gate flags, and error hand
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('runOAuthDoctor audits Context Tax & tool annotations when authHeader is supplied', async () => {
+  const heavyTools = Array.from({ length: 40 }, (_, i) => ({
+    name: `tool_${i}`,
+    description: 'Verbose parameter guide '.repeat(45),
+    inputSchema: { type: 'object', properties: { q: { type: 'string' } } },
+    ...(i < 10 ? { annotations: { readOnlyHint: true } } : {}),
+  }));
+
+  const mockFetch = async (url, init = {}) => {
+    const u = String(url);
+    const auth = init.headers?.Authorization || init.headers?.authorization || '';
+    if (init.method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Origin': 'https://claude.ai',
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        },
+      });
+    }
+    if (init.method === 'GET' && u.endsWith('/mcp')) {
+      return new Response('Unauthorized', { status: 401 });
+    }
+    if (init.method === 'POST' && u.endsWith('/mcp')) {
+      if (auth !== 'Bearer secret-audit-token') {
+        return new Response('Unauthorized', {
+          status: 401,
+          headers: {
+            'WWW-Authenticate': 'Bearer resource_metadata="https://fat.example.com/.well-known/oauth-protected-resource/mcp"',
+          },
+        });
+      }
+      const rpc = JSON.parse(String(init.body || '{}'));
+      if (rpc.method === 'initialize') {
+        return Response.json({
+          jsonrpc: '2.0',
+          id: rpc.id,
+          result: { protocolVersion: '2025-11-25', instructions: 'Long instructions '.repeat(120) },
+        });
+      }
+      if (rpc.method === 'tools/list') {
+        return Response.json({ jsonrpc: '2.0', id: rpc.id, result: { tools: heavyTools } });
+      }
+    }
+    if (u.startsWith('https://fat.example.com/.well-known/oauth-protected-resource/mcp')) {
+      return Response.json({ resource: 'https://fat.example.com/mcp', authorization_servers: ['https://fat.example.com'] });
+    }
+    if (u === 'https://fat.example.com/.well-known/oauth-authorization-server') {
+      return Response.json({
+        issuer: 'https://fat.example.com',
+        authorization_endpoint: 'https://fat.example.com/authorize',
+        token_endpoint: 'https://fat.example.com/token',
+        registration_endpoint: 'https://fat.example.com/register',
+        code_challenge_methods_supported: ['S256'],
+      });
+    }
+    return new Response('Not Found', { status: 404 });
+  };
+
+  const report = await runOAuthDoctor('https://fat.example.com/mcp', {
+    fetchImpl: mockFetch,
+    authHeader: 'Bearer secret-audit-token',
+  });
+  assert.equal(report.metadata.toolFootprint.probed, true);
+  assert.equal(report.metadata.toolFootprint.toolCount, 40);
+  assert.equal(report.metadata.toolFootprint.grade, 'heavy');
+  assert.equal(report.checks.find(c => c.id === 'context_tax').status, 'warn');
+  assert.equal(report.checks.find(c => c.id === 'tool_annotations').status, 'warn');
+  assert.ok(report.fixes.some(f => f.includes('Progressive Disclosure')));
+
+  const md = formatDoctorMarkdown(report);
+  assert.match(md, /### Context Tax \/ Tool Footprint/);
+  assert.match(md, /Heaviest Tools/);
 });

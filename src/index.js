@@ -6,24 +6,32 @@ import {
   verifyToken,
 } from './crypto.js';
 import { runOAuthDoctor } from './doctor.js';
-import { previewAliasTools, proxyMcpRequest } from './mcp-proxy.js';
+import {
+  previewAliasToolsWithFootprint,
+  previewBundleTools,
+  proxyBundleMcpRequest,
+  proxyMcpRequest,
+} from './mcp-proxy.js';
 import {
   PASSPORT_OWNER,
   PASSPORT_SCOPE,
   aliasResourceUrl,
   apiOriginAllowed,
+  bundleResourceUrl,
   configuredOrigin,
   createAliasResourceServer,
   createAuthorizationServer,
-  parseAliasFromPathname,
-  parseAliasFromResourceUrl,
-  parseAliasFromWellKnownPathname,
+  createBundleResourceServer,
+  parseTargetFromPathname,
+  parseTargetFromResourceUrl,
+  parseTargetFromWellKnownPathname,
   redirectAllowed,
 } from './oauth.js';
 import {
   renderAdminDashboard,
   renderAdminLoginPage,
   renderAuthErrorPage,
+  renderBundleConsentPage,
   renderConsentPage,
   renderLandingPage,
 } from './ui.js';
@@ -37,16 +45,22 @@ import {
 import {
   VaultError,
   deleteAlias,
+  deleteBundle,
   getAlias,
   getAliasSecrets,
   getAliasTokenSummary,
+  getBundle,
   listAliasSlugs,
   listAliases,
+  listBundleSlugs,
+  listBundles,
   sanitizeAliasForDisplay,
+  sanitizeBundleForDisplay,
   upsertAlias,
+  upsertBundle,
 } from './vault.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const ADMIN_COOKIE_NAME = 'mcp_passport_admin';
 const NO_STORE = {
   'Cache-Control': 'no-store',
@@ -141,7 +155,7 @@ async function checkRateLimit(request, env, pathname) {
     const { success } = await env.ADMIN_LIMITER.limit({ key: `pp:admin:${ip}` });
     if (!success) return tooMany();
   }
-  if (pathname.startsWith('/a/') && env.MCP_LIMITER) {
+  if ((pathname.startsWith('/a/') || pathname.startsWith('/bundle/')) && env.MCP_LIMITER) {
     const { success } = await env.MCP_LIMITER.limit({ key: `pp:mcp:${ip}` });
     if (!success) return tooMany();
   }
@@ -155,7 +169,7 @@ function corsHeadersFor(request, env) {
     'Access-Control-Allow-Origin': reqOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID',
-    'Access-Control-Expose-Headers': 'Mcp-Session-Id, MCP-Protocol-Version, WWW-Authenticate, X-MCP-Passport-Alias',
+    'Access-Control-Expose-Headers': 'Mcp-Session-Id, MCP-Protocol-Version, WWW-Authenticate, X-MCP-Passport-Alias, X-MCP-Passport-Bundle',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -213,8 +227,60 @@ async function handleAuthorize(request, env, origin, authServer) {
       return renderAuthErrorPage('Requested scope is not supported by this gateway.', 400);
     }
 
-    const aliasSlug = parseAliasFromResourceUrl(authorization.resource, origin);
-    const alias = aliasSlug ? await getAlias(env.VAULT_KV, aliasSlug) : null;
+    const target = parseTargetFromResourceUrl(authorization.resource, origin);
+    if (!target) {
+      return renderAuthErrorPage(
+        'Target alias or bundle was not found. Connect your MCP client to a configured /a/<alias>/mcp or /bundle/<bundle>/mcp endpoint.',
+        404
+      );
+    }
+
+    if (target.kind === 'bundle') {
+      const bundle = await getBundle(env.VAULT_KV, target.slug);
+      if (!bundle) {
+        return renderAuthErrorPage(
+          `Target bundle "${target.slug}" was not found. Create it in /admin before connecting.`,
+          404
+        );
+      }
+      if (bundle.enabled === false) {
+        return renderAuthErrorPage(`Bundle "${bundle.slug}" is currently disabled in /admin.`, 403);
+      }
+
+      const [details, pending, members] = await Promise.all([
+        oauth.describeConsent(authorization),
+        oauth.beginConsent(authorization),
+        Promise.all(
+          (bundle.aliases || []).map(async slug => {
+            const member = await getAlias(env.VAULT_KV, slug);
+            if (!member) return { slug, label: slug, missing: true };
+            const connection = await getAliasTokenSummary(env.VAULT_KV, member.slug, env.VAULT_ENCRYPTION_KEY, member);
+            return {
+              slug: member.slug,
+              label: member.label,
+              upstreamUrl: member.upstreamUrl,
+              enabled: member.enabled !== false,
+              readOnly: Boolean(member.policy?.readOnly),
+              connection,
+            };
+          })
+        ),
+      ]);
+
+      return renderBundleConsentPage({
+        bundle,
+        members,
+        clientName: sanitizeClientText(details.clientName) || 'Unknown MCP Client',
+        clientDomain: details.clientDomain || null,
+        redirectUri: authorization.redirectUri,
+        redirectIsLoopback: Boolean(details.redirectIsLoopback),
+        handle: pending.handle,
+        headers: pending.headers,
+        formAction: formActionPolicy(authorization.redirectUri, env),
+      });
+    }
+
+    const alias = await getAlias(env.VAULT_KV, target.slug);
     if (!alias) {
       return renderAuthErrorPage(
         'Target alias was not found. Connect your MCP client to a configured /a/<alias>/mcp endpoint.',
@@ -286,22 +352,46 @@ async function handleAuthorize(request, env, origin, authServer) {
     return renderAuthErrorPage('Client parameters failed validation.', 403, approved.headers);
   }
 
-  const aliasSlug = parseAliasFromResourceUrl(approved.request.resource, origin);
-  const alias = aliasSlug ? await getAlias(env.VAULT_KV, aliasSlug) : null;
-  if (!alias || alias.enabled === false) {
-    return renderAuthErrorPage('Target alias no longer exists or is disabled.', 403, approved.headers);
+  const target = parseTargetFromResourceUrl(approved.request.resource, origin);
+  if (!target) {
+    return renderAuthErrorPage('Target alias or bundle no longer exists.', 403, approved.headers);
+  }
+
+  let completionMetadata;
+  let completionProps;
+
+  if (target.kind === 'bundle') {
+    const bundle = await getBundle(env.VAULT_KV, target.slug);
+    if (!bundle || bundle.enabled === false) {
+      return renderAuthErrorPage('Target bundle no longer exists or is disabled.', 403, approved.headers);
+    }
+    completionMetadata = { bundle: bundle.slug, label: bundle.label };
+    completionProps = {
+      owner: PASSPORT_OWNER,
+      epoch: env.AUTH_EPOCH || '1',
+      targetType: 'bundle',
+      bundle: bundle.slug,
+    };
+  } else {
+    const alias = await getAlias(env.VAULT_KV, target.slug);
+    if (!alias || alias.enabled === false) {
+      return renderAuthErrorPage('Target alias no longer exists or is disabled.', 403, approved.headers);
+    }
+    completionMetadata = { alias: alias.slug, label: alias.label };
+    completionProps = {
+      owner: PASSPORT_OWNER,
+      epoch: env.AUTH_EPOCH || '1',
+      targetType: 'alias',
+      alias: alias.slug,
+    };
   }
 
   const { redirectTo } = await oauth.completeAuthorization({
     request: approved.request,
     userId: PASSPORT_OWNER,
-    metadata: { alias: alias.slug, label: alias.label },
+    metadata: completionMetadata,
     scope: [PASSPORT_SCOPE],
-    props: {
-      owner: PASSPORT_OWNER,
-      epoch: env.AUTH_EPOCH || '1',
-      alias: alias.slug,
-    },
+    props: completionProps,
   });
 
   approved.headers.set('Location', redirectTo);
@@ -497,8 +587,70 @@ async function handleAdmin(request, env, origin, authServer) {
 
     if (action === 'preview-tools' && request.method === 'POST') {
       try {
-        const tools = await previewAliasTools(alias, env);
-        return Response.json({ tools }, { headers: NO_STORE });
+        const preview = await previewAliasToolsWithFootprint(alias, env);
+        return Response.json(preview, { headers: NO_STORE });
+      } catch (err) {
+        return Response.json({ error: err.message }, { status: 502, headers: NO_STORE });
+      }
+    }
+  }
+
+  if (path === '/admin/api/bundles' && request.method === 'GET') {
+    const bundles = await listBundles(env.VAULT_KV);
+    return Response.json(
+      { bundles: bundles.map(sanitizeBundleForDisplay) },
+      { headers: NO_STORE }
+    );
+  }
+
+  if (path === '/admin/api/bundles' && request.method === 'POST') {
+    const read = await readBoundedText(request, 65536);
+    if (read.error) return Response.json({ error: read.error }, { status: read.status, headers: NO_STORE });
+    let body;
+    try {
+      body = JSON.parse(read.text);
+    } catch {
+      return Response.json({ error: 'Invalid JSON body' }, { status: 400, headers: NO_STORE });
+    }
+    try {
+      const { bundle } = await upsertBundle(env.VAULT_KV, body);
+      return Response.json(
+        { bundle: sanitizeBundleForDisplay(bundle) },
+        { status: 201, headers: NO_STORE }
+      );
+    } catch (err) {
+      const status = err instanceof VaultError ? err.status : 500;
+      return Response.json({ error: err.message }, { status, headers: NO_STORE });
+    }
+  }
+
+  const bundleActionMatch = path.match(/^\/admin\/api\/bundles\/([a-z0-9-]+)(?:\/([a-z-]+))?$/);
+  if (bundleActionMatch) {
+    const slug = bundleActionMatch[1];
+    const action = bundleActionMatch[2] || '';
+
+    if (!action && request.method === 'DELETE') {
+      await deleteBundle(env.VAULT_KV, slug);
+      return Response.json({ ok: true }, { headers: NO_STORE });
+    }
+
+    const bundle = await getBundle(env.VAULT_KV, slug);
+    if (!bundle) return Response.json({ error: `Bundle "${slug}" not found.` }, { status: 404, headers: NO_STORE });
+
+    if (action === 'toggle' && request.method === 'POST') {
+      const read = await readBoundedText(request, 4096);
+      const body = read.text ? JSON.parse(read.text) : {};
+      const { bundle: updated } = await upsertBundle(env.VAULT_KV, {
+        ...bundle,
+        enabled: Boolean(body.enabled),
+      });
+      return Response.json({ ok: true, enabled: updated.enabled }, { headers: NO_STORE });
+    }
+
+    if (action === 'preview-tools' && request.method === 'POST') {
+      try {
+        const preview = await previewBundleTools(bundle, env);
+        return Response.json(preview, { headers: NO_STORE });
       } catch (err) {
         return Response.json({ error: err.message }, { status: 502, headers: NO_STORE });
       }
@@ -545,6 +697,12 @@ async function handleAdmin(request, env, origin, authServer) {
     }
     const targetUrl = String(body?.url || '').trim();
     if (!targetUrl) return Response.json({ error: 'URL is required' }, { status: 400, headers: NO_STORE });
+    const rawBearer = typeof body?.bearer === 'string' ? body.bearer.trim() : '';
+    const authHeader = rawBearer
+      ? /^bearer\s+/i.test(rawBearer)
+        ? rawBearer
+        : `Bearer ${rawBearer}`
+      : null;
     // Support diagnosing our own origin locally by routing internal requests back through handleRequest
     const selfFetch = (input, init) => {
       const targetStr = typeof input === 'string' ? input : input.url;
@@ -553,7 +711,7 @@ async function handleAdmin(request, env, origin, authServer) {
       }
       return fetch(input, init);
     };
-    const report = await runOAuthDoctor(targetUrl, { fetchImpl: selfFetch });
+    const report = await runOAuthDoctor(targetUrl, { fetchImpl: selfFetch, authHeader });
     return Response.json(report, { headers: NO_STORE });
   }
 
@@ -586,45 +744,66 @@ export async function handleRequest(request, env, ctx) {
   }
 
   if (pathname === '/health' && request.method === 'GET') {
-    const slugs = await listAliasSlugs(env.VAULT_KV);
+    const [slugs, bundles] = await Promise.all([
+      listAliasSlugs(env.VAULT_KV),
+      listBundleSlugs(env.VAULT_KV),
+    ]);
     return Response.json(
       {
         status: 'ok',
         service: 'mcp-passport',
         version: VERSION,
         aliases: slugs.length,
+        bundles: bundles.length,
       },
       { headers: NO_STORE }
     );
   }
 
   if (pathname === '/' && request.method === 'GET') {
-    const slugs = await listAliasSlugs(env.VAULT_KV);
-    return renderLandingPage(origin, slugs.length);
+    const [slugs, bundles] = await Promise.all([
+      listAliasSlugs(env.VAULT_KV),
+      listBundleSlugs(env.VAULT_KV),
+    ]);
+    return renderLandingPage(origin, slugs.length, bundles.length);
   }
 
-  const aliasSlugs = await listAliasSlugs(env.VAULT_KV);
+  const [aliasSlugs, bundleSlugs] = await Promise.all([
+    listAliasSlugs(env.VAULT_KV),
+    listBundleSlugs(env.VAULT_KV),
+  ]);
 
-  // Guard against Cloudflare KV edge-cache lag on `passport:aliases:index`:
-  // if the request explicitly targets an alias (path or RFC 8707 `resource`), include it if the alias record exists.
-  const ensureTargetSlug = async candidateSlug => {
-    if (!candidateSlug || aliasSlugs.includes(candidateSlug)) return;
-    const found = await getAlias(env.VAULT_KV, candidateSlug);
-    if (found) aliasSlugs.push(candidateSlug);
+  // Guard against Cloudflare KV edge-cache lag on index keys:
+  // if the request explicitly targets an alias or bundle, include it if the KV record exists.
+  const ensureTarget = async target => {
+    if (!target || !target.slug) return;
+    if (target.kind === 'bundle') {
+      if (bundleSlugs.includes(target.slug)) return;
+      const found = await getBundle(env.VAULT_KV, target.slug);
+      if (found) bundleSlugs.push(target.slug);
+      return;
+    }
+    if (aliasSlugs.includes(target.slug)) return;
+    const found = await getAlias(env.VAULT_KV, target.slug);
+    if (found) aliasSlugs.push(target.slug);
   };
 
-  const pathSlug = parseAliasFromPathname(pathname) || parseAliasFromWellKnownPathname(pathname);
-  if (pathSlug) {
-    await ensureTargetSlug(pathSlug);
+  const pathTarget = parseTargetFromPathname(pathname) || parseTargetFromWellKnownPathname(pathname);
+  if (pathTarget) {
+    await ensureTarget(pathTarget);
   } else if (pathname === '/authorize' && request.method === 'GET') {
-    await ensureTargetSlug(parseAliasFromResourceUrl(reqUrl.searchParams.get('resource'), origin));
+    await ensureTarget(parseTargetFromResourceUrl(reqUrl.searchParams.get('resource'), origin));
   } else if (pathname === '/authorize' && request.method === 'POST') {
     try {
       const peek = await request.clone().text();
       const form = new URLSearchParams(peek);
       const hintSlug = form.get('alias_slug');
+      const hintBundle = form.get('bundle_slug');
       if (hintSlug && /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(hintSlug)) {
-        await ensureTargetSlug(hintSlug);
+        await ensureTarget({ kind: 'alias', slug: hintSlug });
+      }
+      if (hintBundle && /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(hintBundle)) {
+        await ensureTarget({ kind: 'bundle', slug: hintBundle });
       }
     } catch {
       // ignore
@@ -633,13 +812,13 @@ export async function handleRequest(request, env, ctx) {
     try {
       const peek = await request.clone().text();
       const form = new URLSearchParams(peek);
-      await ensureTargetSlug(parseAliasFromResourceUrl(form.get('resource'), origin));
+      await ensureTarget(parseTargetFromResourceUrl(form.get('resource'), origin));
     } catch {
       // ignore malformed body; OAuthAuthorizationServer will reject cleanly
     }
   }
 
-  const authServer = createAuthorizationServer(origin, aliasSlugs, env);
+  const authServer = createAuthorizationServer(origin, aliasSlugs, env, bundleSlugs);
 
   // Admin dashboard & API
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
@@ -666,10 +845,25 @@ export async function handleRequest(request, env, ctx) {
     return withCors(res, request, env);
   }
 
-  // Per-alias RFC 9728 Protected Resource Metadata (handles both canonical and trailing-slash probes!)
-  const wkAliasSlug = parseAliasFromWellKnownPathname(pathname);
-  if (wkAliasSlug) {
-    const alias = await getAlias(env.VAULT_KV, wkAliasSlug);
+  // Per-alias & per-bundle RFC 9728 Protected Resource Metadata (handles both canonical and trailing-slash probes!)
+  const wkTarget = parseTargetFromWellKnownPathname(pathname);
+  if (wkTarget) {
+    if (wkTarget.kind === 'bundle') {
+      const bundle = await getBundle(env.VAULT_KV, wkTarget.slug);
+      if (!bundle) {
+        return Response.json({ error: 'bundle_not_found' }, { status: 404, headers: NO_STORE });
+      }
+      const resourceServer = createBundleResourceServer(origin, bundle, authServer, {
+        fetch: () => new Response('Not found', { status: 404 }),
+      });
+      const canonicalWellKnown = `${origin}/.well-known/oauth-protected-resource/bundle/${bundle.slug}/mcp`;
+      const canonicalReq =
+        reqUrl.href === canonicalWellKnown ? request : new Request(canonicalWellKnown, request);
+      const res = await resourceServer.fetch(canonicalReq, env, ctx);
+      return withCors(res, request, env);
+    }
+
+    const alias = await getAlias(env.VAULT_KV, wkTarget.slug);
     if (!alias) {
       return Response.json({ error: 'alias_not_found' }, { status: 404, headers: NO_STORE });
     }
@@ -683,15 +877,48 @@ export async function handleRequest(request, env, ctx) {
     return withCors(res, request, env);
   }
 
-  // Per-alias protected MCP endpoint: /a/:slug/mcp (also tolerates trailing slash)
-  const mcpAliasSlug = parseAliasFromPathname(pathname);
-  if (mcpAliasSlug) {
-    const alias = await getAlias(env.VAULT_KV, mcpAliasSlug);
-    if (!alias) {
-      return Response.json({ error: 'alias_not_found' }, { status: 404, headers: NO_STORE });
-    }
+  // Protected MCP endpoints: /a/:slug/mcp and /bundle/:slug/mcp (tolerate trailing slash)
+  const mcpTarget = parseTargetFromPathname(pathname);
+  if (mcpTarget) {
     if (!apiOriginAllowed(request, env)) {
       return new Response('Forbidden origin', { status: 403, headers: NO_STORE });
+    }
+
+    if (mcpTarget.kind === 'bundle') {
+      const bundle = await getBundle(env.VAULT_KV, mcpTarget.slug);
+      if (!bundle) {
+        return Response.json({ error: 'bundle_not_found' }, { status: 404, headers: NO_STORE });
+      }
+      const apiHandler = {
+        async fetch(req, handlerEnv, handlerCtx) {
+          if (
+            handlerCtx.props?.owner !== PASSPORT_OWNER ||
+            handlerCtx.props?.epoch !== (handlerEnv.AUTH_EPOCH || '1') ||
+            handlerCtx.props?.targetType !== 'bundle' ||
+            handlerCtx.props?.bundle !== bundle.slug
+          ) {
+            return new Response('Unauthorized', {
+              status: 401,
+              headers: {
+                ...NO_STORE,
+                'WWW-Authenticate': `Bearer realm="OAuth", error="invalid_token", resource_metadata="${origin}/.well-known/oauth-protected-resource/bundle/${bundle.slug}/mcp"`,
+              },
+            });
+          }
+          return await proxyBundleMcpRequest(req, bundle, handlerEnv);
+        },
+      };
+      const resourceServer = createBundleResourceServer(origin, bundle, authServer, apiHandler);
+      const normalizedReq = pathname.endsWith('/')
+        ? new Request(bundleResourceUrl(origin, bundle.slug) + reqUrl.search, request)
+        : request;
+      const res = await resourceServer.fetch(normalizedReq, env, ctx);
+      return withCors(res, request, env);
+    }
+
+    const alias = await getAlias(env.VAULT_KV, mcpTarget.slug);
+    if (!alias) {
+      return Response.json({ error: 'alias_not_found' }, { status: 404, headers: NO_STORE });
     }
     const apiHandler = {
       async fetch(req, handlerEnv, handlerCtx) {
@@ -733,8 +960,11 @@ export default {
         await refreshExpiringAliases(env);
         const origin = configuredOrigin(env);
         if (origin && env.OAUTH_KV && env.VAULT_KV) {
-          const slugs = await listAliasSlugs(env.VAULT_KV);
-          const authServer = createAuthorizationServer(origin, slugs, env);
+          const [slugs, bundles] = await Promise.all([
+            listAliasSlugs(env.VAULT_KV),
+            listBundleSlugs(env.VAULT_KV),
+          ]);
+          const authServer = createAuthorizationServer(origin, slugs, env, bundles);
           await authServer.purgeExpiredData(env);
         }
       })()

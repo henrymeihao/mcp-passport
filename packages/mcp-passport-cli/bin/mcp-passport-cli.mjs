@@ -13,7 +13,8 @@ function printHelp() {
   console.log(`mcp-passport-cli v${pkg.version} — Official CLI & CI Gate for MCP Passport
 
 Diagnose remote MCP OAuth 2.1, RFC 9728, RFC 8414, PKCE S256, DCR/CIMD,
-trailing-slash (AADSTS9010010), CORS preflight, and Streamable-HTTP 405/Allow semantics.
+trailing-slash (AADSTS9010010), CORS preflight, Streamable-HTTP 405/Allow semantics,
+and Tool Schema Context Tax / Progressive Disclosure readiness.
 
 Usage:
   npx mcp-passport-cli <remote-mcp-url...> [options]
@@ -26,6 +27,9 @@ Options:
   --markdown                     Shorthand for --format markdown
   --fail-on <fail|warn|never>    Exit code 2 threshold for CI gates (default: fail)
   -f, --file <path>              Load target URLs from a JSON array or newline text file
+  --bearer <token>               Bearer token (or env MCP_PASSPORT_BEARER) to audit tools/list Context Tax
+  --header <Name: Value>         Additional HTTP header for authenticated tools/list audit (repeatable)
+  --skip-tools                   Skip tools/list Context Tax & annotations audit
   --timeout <ms>                 Per-request timeout in ms (default: 8000)
   --concurrency <n>              Max concurrent probes in batch mode (default: 4)
   -v, --version                  Show CLI version
@@ -33,12 +37,26 @@ Options:
 
 Examples:
   npx mcp-passport-cli https://mcp.slack.com/mcp
+  npx mcp-passport-cli doctor https://mcp.example.com/mcp --bearer "$MCP_TOKEN" --markdown
   npx mcp-passport-cli doctor https://mcp.example.com/mcp --fail-on warn --markdown
   npx mcp-passport-cli doctor --file scorecard/servers.json --format json --fail-on never
 
-MCP Passport (multi-account aliases & OAuth/DCR bridge for remote MCPs):
+MCP Passport (multi-account aliases, progressive disclosure & OAuth/DCR bridge):
   https://github.com/henrymeihao/mcp-passport
 `);
+}
+
+function parseHeaderPair(raw) {
+  const idx = String(raw || '').indexOf(':');
+  if (idx <= 0) {
+    throw new Error(`Invalid --header "${raw}". Expected "Header-Name: value".`);
+  }
+  const name = raw.slice(0, idx).trim();
+  const value = raw.slice(idx + 1).trim();
+  if (!name || !value) {
+    throw new Error(`Invalid --header "${raw}". Header name and value cannot be empty.`);
+  }
+  return [name, value];
 }
 
 function parseCliArgs(argv) {
@@ -48,6 +66,9 @@ function parseCliArgs(argv) {
     format: 'text',
     failOn: 'fail',
     file: null,
+    bearer: process.env.MCP_PASSPORT_BEARER || null,
+    extraHeaders: {},
+    skipToolAudit: false,
     timeoutMs: 8000,
     concurrency: 4,
     positional: [],
@@ -75,6 +96,18 @@ function parseCliArgs(argv) {
       opts.file = argv[++i] || '';
     } else if (arg.startsWith('--file=')) {
       opts.file = arg.slice('--file='.length);
+    } else if (arg === '--bearer') {
+      opts.bearer = argv[++i] || '';
+    } else if (arg.startsWith('--bearer=')) {
+      opts.bearer = arg.slice('--bearer='.length);
+    } else if (arg === '--header' || arg === '-H') {
+      const [k, v] = parseHeaderPair(argv[++i] || '');
+      opts.extraHeaders[k] = v;
+    } else if (arg.startsWith('--header=')) {
+      const [k, v] = parseHeaderPair(arg.slice('--header='.length));
+      opts.extraHeaders[k] = v;
+    } else if (arg === '--skip-tools') {
+      opts.skipToolAudit = true;
     } else if (arg === '--timeout') {
       opts.timeoutMs = Number.parseInt(argv[++i] || '', 10);
     } else if (arg.startsWith('--timeout=')) {
@@ -206,6 +239,18 @@ function printTextReport(report) {
     console.log(`         ${COLORS.dim}${check.detail}${COLORS.reset}`);
   }
 
+  const fp = report.metadata?.toolFootprint;
+  if (fp?.probed) {
+    console.log(
+      `\n${COLORS.bold}Context Tax / Tool Footprint:${COLORS.reset} ${fp.toolCount} tools · ${(fp.totalBytes / 1024).toFixed(1)} KB (~${fp.estimatedTokens} tokens, ${fp.grade}) · readOnlyHint ${Math.round(fp.annotationsCoverage * 100)}%`
+    );
+    if (fp.heaviestTools?.length) {
+      console.log(
+        `  ${COLORS.dim}Heaviest: ${fp.heaviestTools.map(t => `${t.name} (${(t.bytes / 1024).toFixed(1)} KB)`).join(', ')}${COLORS.reset}`
+      );
+    }
+  }
+
   console.log(
     `\nSummary: ${COLORS.green}${report.summary.pass} passed${COLORS.reset}, ${COLORS.yellow}${report.summary.warn} warnings${COLORS.reset}, ${COLORS.red}${report.summary.fail} failed${COLORS.reset}`
   );
@@ -219,10 +264,21 @@ function printTextReport(report) {
   console.log('');
 }
 
+const authHeader = opts.bearer
+  ? /^bearer\s+/i.test(opts.bearer)
+    ? opts.bearer
+    : `Bearer ${opts.bearer}`
+  : null;
+
 const isBatch = Boolean(opts.file) || targets.length > 1;
 
 if (!isBatch) {
-  const report = await runOAuthDoctor(targets[0].url, { timeoutMs: opts.timeoutMs });
+  const report = await runOAuthDoctor(targets[0].url, {
+    timeoutMs: opts.timeoutMs,
+    authHeader,
+    extraHeaders: opts.extraHeaders,
+    skipToolAudit: opts.skipToolAudit,
+  });
   if (opts.format === 'json') {
     console.log(JSON.stringify(report, null, 2));
   } else if (opts.format === 'markdown') {
@@ -236,6 +292,9 @@ if (!isBatch) {
 const reports = await runBatchOAuthDoctor(targets, {
   concurrency: opts.concurrency,
   timeoutMs: opts.timeoutMs,
+  authHeader,
+  extraHeaders: opts.extraHeaders,
+  skipToolAudit: opts.skipToolAudit,
 });
 
 if (opts.format === 'json') {

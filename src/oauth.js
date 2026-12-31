@@ -71,9 +71,26 @@ export function aliasResourceUrl(origin, slug) {
   return `${origin}/a/${slug}/mcp`;
 }
 
+export function bundleResourceUrl(origin, slug) {
+  return `${origin}/bundle/${slug}/mcp`;
+}
+
 export function parseAliasFromPathname(pathname) {
   const match = pathname.match(/^\/a\/([a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?)\/mcp\/?$/);
   return match ? match[1] : null;
+}
+
+export function parseBundleFromPathname(pathname) {
+  const match = pathname.match(/^\/bundle\/([a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?)\/mcp\/?$/);
+  return match ? match[1] : null;
+}
+
+export function parseTargetFromPathname(pathname) {
+  const alias = parseAliasFromPathname(pathname);
+  if (alias) return { kind: 'alias', slug: alias };
+  const bundle = parseBundleFromPathname(pathname);
+  if (bundle) return { kind: 'bundle', slug: bundle };
+  return null;
 }
 
 export function parseAliasFromWellKnownPathname(pathname) {
@@ -81,6 +98,21 @@ export function parseAliasFromWellKnownPathname(pathname) {
     /^\/\.well-known\/oauth-protected-resource\/a\/([a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?)\/mcp\/?$/
   );
   return match ? match[1] : null;
+}
+
+export function parseBundleFromWellKnownPathname(pathname) {
+  const match = pathname.match(
+    /^\/\.well-known\/oauth-protected-resource\/bundle\/([a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?)\/mcp\/?$/
+  );
+  return match ? match[1] : null;
+}
+
+export function parseTargetFromWellKnownPathname(pathname) {
+  const alias = parseAliasFromWellKnownPathname(pathname);
+  if (alias) return { kind: 'alias', slug: alias };
+  const bundle = parseBundleFromWellKnownPathname(pathname);
+  if (bundle) return { kind: 'bundle', slug: bundle };
+  return null;
 }
 
 export function parseAliasFromResourceUrl(resourceUrl, origin) {
@@ -94,6 +126,17 @@ export function parseAliasFromResourceUrl(resourceUrl, origin) {
   }
 }
 
+export function parseTargetFromResourceUrl(resourceUrl, origin) {
+  if (!resourceUrl || !origin) return null;
+  try {
+    const u = new URL(resourceUrl);
+    if (u.origin !== origin) return null;
+    return parseTargetFromPathname(u.pathname);
+  } catch {
+    return null;
+  }
+}
+
 function parseIntEnv(raw, fallback, min = 60) {
   const n = Number.parseInt(String(raw ?? ''), 10);
   return Number.isFinite(n) && n >= min ? n : fallback;
@@ -101,13 +144,13 @@ function parseIntEnv(raw, fallback, min = 60) {
 
 /**
  * Builds an OAuthAuthorizationServer whose resource registry includes every configured alias
- * (so each alias URL `/a/<slug>/mcp` is an independent RFC 8707 audience & RFC 9728 resource).
+ * (`/a/<slug>/mcp`) and bundle (`/bundle/<slug>/mcp`) as independent RFC 8707 audiences & RFC 9728 resources.
  */
-export function createAuthorizationServer(origin, aliasSlugs, env) {
-  const resources =
-    aliasSlugs.length > 0
-      ? aliasSlugs.map(slug => aliasResourceUrl(origin, slug))
-      : [`${origin}/mcp`];
+export function createAuthorizationServer(origin, aliasSlugs, env, bundleSlugs = []) {
+  const aliasResources = (aliasSlugs || []).map(slug => aliasResourceUrl(origin, slug));
+  const bundleResources = (bundleSlugs || []).map(slug => bundleResourceUrl(origin, slug));
+  const combined = [...aliasResources, ...bundleResources];
+  const resources = combined.length > 0 ? combined : [`${origin}/mcp`];
 
   const accessTokenTTL = parseIntEnv(env.ACCESS_TOKEN_TTL_SECONDS, 86400, 60);
   const refreshTokenTTL = parseIntEnv(env.REFRESH_TOKEN_TTL_SECONDS, 7776000, 60);
@@ -178,6 +221,24 @@ export function createAliasResourceServer(origin, alias, authServer, apiHandler)
       resource,
       authorization_servers: [origin],
       resource_name: alias.label || alias.slug,
+      bearer_methods_supported: ['header'],
+    },
+    validateToken: env => (res, token) => authServer.validateToken(res, token, env),
+  });
+}
+
+/**
+ * Builds an OAuthResourceServer bound strictly to a single multi-alias bundle `/bundle/<slug>/mcp`.
+ */
+export function createBundleResourceServer(origin, bundle, authServer, apiHandler) {
+  const resource = bundleResourceUrl(origin, bundle.slug);
+  return new OAuthResourceServer({
+    handler: apiHandler,
+    requiredScopes: [PASSPORT_SCOPE],
+    resourceMetadata: {
+      resource,
+      authorization_servers: [origin],
+      resource_name: bundle.label || bundle.slug,
       bearer_methods_supported: ['header'],
     },
     validateToken: env => (res, token) => authServer.validateToken(res, token, env),

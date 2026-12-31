@@ -91,6 +91,7 @@ test('mcp-passport stdio server handles initialize, tools/list, and tools/call o
   const listRes = responses.find(r => r.id === 2);
   const names = (listRes?.result?.tools || []).map(t => t.name).sort();
   assert.deepEqual(names, [
+    'audit_mcp_tool_footprint',
     'diagnose_remote_mcp_oauth',
     'evaluate_alias_tool_policy',
     'list_oauth_provider_presets',
@@ -133,4 +134,21 @@ test('diagnose_remote_mcp_oauth rejects non-HTTPS and private/loopback URLs', as
 
   const notif = await handleJsonRpcMessage({ jsonrpc: '2.0', method: 'notifications/initialized' });
   assert.equal(notif, null);
+});
+
+test('audit_mcp_tool_footprint reports token cost and progressive disclosure savings', async () => {
+  const res = await callTool('audit_mcp_tool_footprint', {
+    instructions: 'Server instructions text',
+    pinned_tools: ['read_doc'],
+    tools: Array.from({ length: 12 }, (_, i) => ({
+      name: i === 0 ? 'read_doc' : `op_${i}`,
+      description: 'Operation guide '.repeat(25),
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } } },
+      annotations: { readOnlyHint: true },
+    })),
+  });
+  const body = JSON.parse(res.content[0].text);
+  assert.equal(body.footprint.toolCount, 12);
+  assert.equal(body.footprint.annotationsCoverage, 1);
+  assert.ok(body.progressiveSavings.reductionPct > 0);
 });

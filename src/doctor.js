@@ -1,4 +1,5 @@
 export {
+  analyzeToolFootprint,
   extractResourceMetadataFromWwwAuth,
   formatDoctorMarkdown,
   normalizeResourceIndicator,

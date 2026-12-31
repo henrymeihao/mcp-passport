@@ -418,6 +418,7 @@
             <th>Trailing /</th>
             <th>CORS</th>
             <th>GET / 405</th>
+            <th>Context Tax</th>
             <th>Key Finding</th>
           </tr>
         </thead>
@@ -515,11 +516,22 @@
       root.innerHTML = '<section class="changes-banner"><h2>What Changed Since Last Probe</h2><ul>' + items + '</ul></section>';
     }
 
+    function footprintCell(fp) {
+      if (!fp || !fp.probed) {
+        return '<span class="badge badge-na">' + (fp?.reason === 'auth_required' ? 'Auth req.' : '&mdash;') + '</span>';
+      }
+      const tok = fp.estimatedTokens >= 1000
+        ? '~' + (fp.estimatedTokens / 1000).toFixed(1) + 'k tok'
+        : '~' + fp.estimatedTokens + ' tok';
+      const cls = fp.grade === 'heavy' ? 'badge-warn' : 'badge-pass';
+      return '<span class="badge ' + cls + '">' + fp.toolCount + ' tools · ' + tok + '</span>';
+    }
+
     function renderTable() {
       const tbody = document.getElementById('scorecard-body');
       const rows = SNAPSHOT.servers.filter(matchesFilter);
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--subtle);padding:24px;">No matching servers.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--subtle);padding:24px;">No matching servers.</td></tr>';
         return;
       }
 
@@ -537,6 +549,7 @@
             '<td>' + badge(m.trailing_slash?.status) + '</td>' +
             '<td>' + badge(m.cors?.status) + '</td>' +
             '<td>' + badge(m.http_method_semantics?.status) + '</td>' +
+            '<td>' + footprintCell(s.toolFootprint) + '</td>' +
             '<td style="color:var(--muted);font-size:0.82rem;">' + esc(findingSummary(s)) + '</td>' +
           '</tr>'
         );
@@ -548,10 +561,14 @@
               '<div class="check-detail">' + esc(c.detail) + '</div>' +
             '</div>'
           ).join('');
+          const fpNote = s.toolFootprint?.probed
+            ? '<div class="repro-bar" style="margin-bottom:10px"><span><strong>Context Tax:</strong> ' + s.toolFootprint.toolCount + ' tools · ' + (s.toolFootprint.totalBytes / 1024).toFixed(1) + ' KB (~' + s.toolFootprint.estimatedTokens + ' tokens) · readOnlyHint ' + Math.round((s.toolFootprint.annotationsCoverage || 0) * 100) + '%</span></div>'
+            : '<div class="repro-bar" style="margin-bottom:10px"><span><strong>Context Tax:</strong> Pass <code>--bearer "$TOKEN"</code> to audit authenticated <code>tools/list</code> schema size.</span></div>';
           const cmd = 'npx mcp-passport-cli ' + s.url;
           html.push(
-            '<tr class="detail-row"><td colspan="8">' +
+            '<tr class="detail-row"><td colspan="9">' +
               '<div class="checks-grid">' + checkCards + '</div>' +
+              fpNote +
               '<div class="repro-bar">' +
                 '<span>Reproduce live: <code>' + esc(cmd) + '</code></span>' +
                 '<button type="button" class="copy-btn" data-copy="' + esc(cmd) + '">Copy CLI Command</button>' +
